@@ -488,7 +488,7 @@ public class BriefRosterSeeder implements ApplicationRunner {
                                     online
                                             ? ConsultationType.ONLINE
                                             : ConsultationType.PHYSICAL,
-                                    ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION,
+                                    ClinicSchedule.PATIENT_QUEUE_CAPACITY,
                                     ClinicSchedule.MINUTES_PER_PATIENT,
                                     consultationFee(
                                             doctor.getRegistrationNumber()

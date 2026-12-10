@@ -2,11 +2,24 @@
 -- MEDICHANNEL PRODUCTION SAFETY SCRIPT
 -- Purpose: Safely deactivate demo and test accounts in production without
 --          violating foreign-key constraints or deleting clinical histories.
+--          This script applies only before V18 encrypts users.email. It
+--          refuses to run against databases using encrypted email storage.
 -- Execution: Run manually against the production database when decommissioning
 --            staging/demo accounts.
 -- ============================================================================
 
 BEGIN;
+
+-- Email suffix matching cannot identify accounts after V18 replaces the
+-- plaintext address with an encrypted envelope. Fail closed instead of
+-- reporting a successful run that silently deactivates no encrypted accounts.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM users WHERE email LIKE 'v1:%') THEN
+        RAISE EXCEPTION
+            'This script cannot run after V18 email encryption; use an application-level account deactivation workflow.';
+    END IF;
+END $$;
 
 -- 1. Count demo accounts before deactivation
 DO $$

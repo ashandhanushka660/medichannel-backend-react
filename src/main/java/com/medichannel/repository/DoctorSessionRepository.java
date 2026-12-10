@@ -125,6 +125,12 @@ public interface DoctorSessionRepository
                   < s.maxAppointments
               AND s.minutesPerPatient BETWEEN 5 AND 30
               AND s.maxAppointments BETWEEN 1 AND 60
+              AND (
+                    (s.startTime >= {t '07:00:00'}
+                        AND s.endTime <= {t '12:30:00'})
+                    OR (s.startTime >= {t '13:30:00'}
+                        AND s.endTime <= {t '15:00:00'})
+              )
               AND d.available = true
               AND sp.active = true
               AND u.accountStatus = 'ACTIVE'
@@ -206,6 +212,12 @@ public interface DoctorSessionRepository
                   < s.maxAppointments
               AND s.minutesPerPatient BETWEEN 5 AND 30
               AND s.maxAppointments BETWEEN 1 AND 60
+              AND (
+                    (s.startTime >= {t '07:00:00'}
+                        AND s.endTime <= {t '12:30:00'})
+                    OR (s.startTime >= {t '13:30:00'}
+                        AND s.endTime <= {t '15:00:00'})
+              )
               AND d.available = true
               AND sp.active = true
               AND u.accountStatus = 'ACTIVE'
@@ -271,6 +283,12 @@ public interface DoctorSessionRepository
                   < s.maxAppointments
               AND s.minutesPerPatient BETWEEN 5 AND 30
               AND s.maxAppointments BETWEEN 1 AND 60
+              AND (
+                    (s.startTime >= {t '07:00:00'}
+                        AND s.endTime <= {t '12:30:00'})
+                    OR (s.startTime >= {t '13:30:00'}
+                        AND s.endTime <= {t '15:00:00'})
+              )
               AND d.available = true
               AND sp.active = true
               AND u.accountStatus = 'ACTIVE'

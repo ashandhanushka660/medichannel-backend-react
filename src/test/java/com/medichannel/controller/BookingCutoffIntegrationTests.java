@@ -40,6 +40,7 @@ import com.medichannel.repository.SpecialisationRepository;
 import com.medichannel.repository.UserRepository;
 import com.medichannel.security.PatientDataProtectionService;
 import com.medichannel.service.AppointmentService;
+import com.medichannel.service.DoctorSessionService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -105,6 +106,9 @@ class BookingCutoffIntegrationTests {
     @Autowired
     private AppointmentService appointmentService;
 
+    @Autowired
+    private DoctorSessionService doctorSessionService;
+
     @Test
     void cutoffsAreCalculatedFromEachSessionsOwnStart() {
         String unique = UUID.randomUUID().toString().replace("-", "");
@@ -150,6 +154,23 @@ class BookingCutoffIntegrationTests {
                 ClinicSchedule.EVENING_END,
                 ConsultationType.ONLINE
         );
+
+        assertThatThrownBy(() -> doctorSessionService.getAvailableDoctors(
+                today,
+                ConsultationPeriod.MORNING,
+                ConsultationType.PHYSICAL,
+                null
+        )).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("booking deadline");
+
+        assertThatThrownBy(() -> doctorSessionService
+                .createPatientSelectedSession(
+                        morningDoctor.getId(),
+                        today,
+                        ConsultationPeriod.MORNING,
+                        ConsultationType.PHYSICAL
+                )).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("booking deadline");
 
         User patientUser = userRepository.saveAndFlush(new User(
                 customerRole,

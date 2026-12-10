@@ -20,6 +20,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.context.annotation.Import;
@@ -281,6 +282,7 @@ class ConsultationLifecyclePostgresIntegrationTests {
                 .extracting(Notification::getType)
                 .contains(
                         NotificationType.APPOINTMENT_BOOKED,
+                        NotificationType.APPOINTMENT_ARRIVED,
                         NotificationType.PAYMENT_RECEIVED,
                         NotificationType.CONSULTATION_STARTED,
                         NotificationType.CONSULTATION_COMPLETED
@@ -293,7 +295,6 @@ class ConsultationLifecyclePostgresIntegrationTests {
                 .extracting(Notification::getType)
                 .contains(
                         NotificationType.APPOINTMENT_BOOKED,
-                        NotificationType.APPOINTMENT_ARRIVED,
                         NotificationType.PAYMENT_RECEIVED
                 );
     }
@@ -795,6 +796,7 @@ class ConsultationLifecyclePostgresIntegrationTests {
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void duplicatePaymentAndCancelledAppointmentPaymentAreRejected()
             throws Exception {
 

@@ -221,6 +221,16 @@ class PatientBookingCongruenceIntegrationTests {
         );
         assertThat(before.get("nextNumber").asInt()).isEqualTo(1);
 
+        // A period choice must match the selected session's published window.
+        mockMvc.perform(
+                post("/api/v1/appointments")
+                        .with(customerJwt(patientUser.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sessionId":"%s","reason":"Wrong period","period":"EVENING"}
+                                """.formatted(eligible.getId()))
+        ).andExpect(status().isBadRequest());
+
         String bookingBody = mockMvc.perform(
                 post("/api/v1/appointments")
                         .with(customerJwt(patientUser.getId()))
@@ -262,16 +272,6 @@ class PatientBookingCongruenceIntegrationTests {
                     .isEqualTo(eligible.getId().toString());
             assertThat(item.get("appointmentNumber").asInt()).isEqualTo(1);
         });
-
-        // A period choice must match the selected session's published window.
-        mockMvc.perform(
-                post("/api/v1/appointments")
-                        .with(customerJwt(patientUser.getId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"sessionId":"%s","reason":"Wrong period","period":"EVENING"}
-                                """.formatted(eligible.getId()))
-        ).andExpect(status().isBadRequest());
 
         // A direct booking attempt cannot bypass the published schedule or
         // book a doctor the guest dashboard marks unavailable.
@@ -365,7 +365,7 @@ class PatientBookingCongruenceIntegrationTests {
                 .doesNotContain(morning.getId().toString());
 
         JsonNode lunchGapResults = objectMapper.readTree(
-                mockMvc.perform(get("/api/v1/sessions").param("period", "11:00"))
+                mockMvc.perform(get("/api/v1/sessions").param("period", "12:30"))
                         .andExpect(status().isOk())
                         .andReturn()
                         .getResponse()
