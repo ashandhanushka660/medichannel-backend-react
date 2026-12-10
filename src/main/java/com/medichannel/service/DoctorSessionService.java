@@ -392,7 +392,7 @@ public class DoctorSessionService {
                                 sessionDate,
                                 startTime,
                                 endTime,
-                                SessionStatus.CANCELLED,
+                                SessionStatus.CANCELLED.name(),
                                 NO_EXCLUDED_SESSION_ID
                         ));
     }
@@ -410,7 +410,7 @@ public class DoctorSessionService {
                                 sessionDate,
                                 startTime,
                                 endTime,
-                                SessionStatus.CANCELLED,
+                                SessionStatus.CANCELLED.name(),
                                 NO_EXCLUDED_SESSION_ID
                         ))
                 .findFirst()
@@ -1279,7 +1279,7 @@ public class DoctorSessionService {
                 sessionDate,
                 startTime,
                 endTime,
-                SessionStatus.CANCELLED,
+                SessionStatus.CANCELLED.name(),
                 excludedId
         )) {
             throw new ConflictException(DOCTOR_OVERLAP_MESSAGE);
@@ -1290,7 +1290,7 @@ public class DoctorSessionService {
                 sessionDate,
                 startTime,
                 endTime,
-                SessionStatus.CANCELLED,
+                SessionStatus.CANCELLED.name(),
                 excludedId
         )) {
             throw new ConflictException(ROOM_OVERLAP_MESSAGE);

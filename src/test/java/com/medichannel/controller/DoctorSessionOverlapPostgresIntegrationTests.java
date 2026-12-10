@@ -276,7 +276,8 @@ class DoctorSessionOverlapPostgresIntegrationTests {
         )) {
             assertThat(doctorSessionRepository.existsOverlappingDoctorSession(
                     doc.getId(), date, pair[0], pair[1],
-                    com.medichannel.enums.SessionStatus.CANCELLED, new UUID(0L, 0L))).isTrue();
+                    com.medichannel.enums.SessionStatus.CANCELLED.name(),
+                    new UUID(0L, 0L))).isTrue();
 
             DoctorSession attempt = new DoctorSession(
                     doc, null, date, pair[0], pair[1], ConsultationType.ONLINE, 10);
@@ -295,16 +296,44 @@ class DoctorSessionOverlapPostgresIntegrationTests {
                 ConsultationType.ONLINE, 10);
         assertThat(doctorSessionRepository.existsOverlappingDoctorSession(
                 doc.getId(), date, LocalTime.of(11, 0), LocalTime.of(12, 0),
-                com.medichannel.enums.SessionStatus.CANCELLED, new UUID(0L, 0L))).isFalse();
+                com.medichannel.enums.SessionStatus.CANCELLED.name(),
+                new UUID(0L, 0L))).isFalse();
         assertThat(doctorSessionRepository.existsOverlappingDoctorSession(
                 doc.getId(), date, LocalTime.of(8, 0), LocalTime.of(9, 0),
-                com.medichannel.enums.SessionStatus.CANCELLED, new UUID(0L, 0L))).isFalse();
+                com.medichannel.enums.SessionStatus.CANCELLED.name(),
+                new UUID(0L, 0L))).isFalse();
         doctorSessionRepository.saveAndFlush(after);
         doctorSessionRepository.saveAndFlush(before);
         for (DoctorSession s : List.of(base, after, before)) {
             s.cancel();
             doctorSessionRepository.saveAndFlush(s);
         }
+    }
+
+    @Test
+    void roomOverlapQueryBindsStatusAsText() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Doctor doctor = createDoctor("room-" + suffix);
+        Room room = createRoom("room-" + suffix);
+        LocalDate date = LocalDate.now(ZoneId.of("Asia/Colombo")).plusYears(2);
+        doctorSessionRepository.saveAndFlush(new DoctorSession(
+                doctor,
+                room,
+                date,
+                LocalTime.of(9, 0),
+                LocalTime.of(11, 0),
+                ConsultationType.PHYSICAL,
+                10
+        ));
+
+        assertThat(doctorSessionRepository.existsOverlappingRoomSession(
+                room.getId(),
+                date,
+                LocalTime.of(10, 0),
+                LocalTime.of(10, 30),
+                com.medichannel.enums.SessionStatus.CANCELLED.name(),
+                new UUID(0L, 0L)
+        )).isTrue();
     }
 
     @Test

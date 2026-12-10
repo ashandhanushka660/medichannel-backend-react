@@ -411,7 +411,7 @@ public interface DoctorSessionRepository
             @Param("sessionDate") LocalDate sessionDate,
             @Param("startTime") LocalTime startTime,
             @Param("endTime") LocalTime endTime,
-            @Param("excludedStatus") SessionStatus excludedStatus,
+            @Param("excludedStatus") String excludedStatus,
             @Param("excludedSessionId") UUID excludedSessionId
     );
 
@@ -441,7 +441,7 @@ public interface DoctorSessionRepository
             @Param("sessionDate") LocalDate sessionDate,
             @Param("startTime") LocalTime startTime,
             @Param("endTime") LocalTime endTime,
-            @Param("excludedStatus") SessionStatus excludedStatus,
+            @Param("excludedStatus") String excludedStatus,
             @Param("excludedSessionId") UUID excludedSessionId
     );
 
