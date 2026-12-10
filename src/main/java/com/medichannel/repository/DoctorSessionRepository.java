@@ -394,9 +394,10 @@ public interface DoctorSessionRepository
               AND s.session_date BETWEEN CAST(:sessionDate AS date) - 1
                   AND CAST(:sessionDate AS date) + 1
               AND s.session_date + s.start_time
-                    < (CAST(:sessionDate AS date) + :endTime
+                    < (CAST(:sessionDate AS date) + CAST(:endTime AS time)
                         + CASE
-                            WHEN :endTime <= :startTime THEN INTERVAL '1 day'
+                            WHEN CAST(:endTime AS time) <= CAST(:startTime AS time)
+                                THEN INTERVAL '1 day'
                             ELSE INTERVAL '0 day'
                           END)
               AND s.session_date + s.end_time
@@ -404,7 +405,7 @@ public interface DoctorSessionRepository
                         WHEN s.end_time <= s.start_time
                             THEN INTERVAL '1 day'
                         ELSE INTERVAL '0 day'
-                      END > (CAST(:sessionDate AS date) + :startTime)
+                      END > (CAST(:sessionDate AS date) + CAST(:startTime AS time))
             """, nativeQuery = true)
     boolean existsOverlappingDoctorSession(
             @Param("doctorId") UUID doctorId,
@@ -424,9 +425,10 @@ public interface DoctorSessionRepository
               AND s.session_date BETWEEN CAST(:sessionDate AS date) - 1
                   AND CAST(:sessionDate AS date) + 1
               AND s.session_date + s.start_time
-                    < (CAST(:sessionDate AS date) + :endTime
+                    < (CAST(:sessionDate AS date) + CAST(:endTime AS time)
                         + CASE
-                            WHEN :endTime <= :startTime THEN INTERVAL '1 day'
+                            WHEN CAST(:endTime AS time) <= CAST(:startTime AS time)
+                                THEN INTERVAL '1 day'
                             ELSE INTERVAL '0 day'
                           END)
               AND s.session_date + s.end_time
@@ -434,7 +436,7 @@ public interface DoctorSessionRepository
                         WHEN s.end_time <= s.start_time
                             THEN INTERVAL '1 day'
                         ELSE INTERVAL '0 day'
-                      END > (CAST(:sessionDate AS date) + :startTime)
+                      END > (CAST(:sessionDate AS date) + CAST(:startTime AS time))
             """, nativeQuery = true)
     boolean existsOverlappingRoomSession(
             @Param("roomId") UUID roomId,
