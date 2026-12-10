@@ -225,12 +225,12 @@ class DoctorSessionOverlapPostgresIntegrationTests {
         mockMvc.perform(post("/api/v1/sessions")
                         .with(tokenFor(manager.getId(), "MANAGER"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(sessionJson(doc1.getId(), null, date, "13:00", "15:00", "ONLINE")))
+                        .content(sessionJson(doc1.getId(), null, date, "13:30", "15:00", "ONLINE")))
                 .andExpect(status().isCreated());
         mockMvc.perform(put("/api/v1/sessions/" + physId)
                         .with(tokenFor(manager.getId(), "MANAGER"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(sessionJson(doc1.getId(), room1.getId(), date, "13:00", "15:00", "PHYSICAL")))
+                        .content(sessionJson(doc1.getId(), room1.getId(), date, "13:30", "15:00", "PHYSICAL")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("The doctor already has another session during this time."));
 
