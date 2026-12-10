@@ -73,7 +73,7 @@ Create a local `.env` file from `.env.example` for development.
 
 Example:
 
-    DB_URL=jdbc:postgresql://YOUR_NEON_HOST/YOUR_DATABASE?sslmode=require
+    DB_URL=jdbc:postgresql://YOUR_SUPABASE_SESSION_POOLER_HOST:5432/postgres?sslmode=require
     DB_USERNAME=YOUR_DATABASE_USERNAME
     DB_PASSWORD=YOUR_DATABASE_PASSWORD
 
@@ -118,7 +118,7 @@ Provide these config vars:
   with a letter, a number and a symbol).
 
 Heroku supplies `PORT`; Spring Boot binds to it automatically. Flyway runs
-every unapplied migration included in the deployed artifact (currently V1–V25),
+every unapplied migration included in the deployed artifact (currently V1–V31),
 so verify all migration files are committed and test them against a disposable
 database before deploying. Check `/actuator/health` after the first deploy.
 
@@ -132,4 +132,4 @@ database before deploying. Check `/actuator/health` after the first deploy.
 
 ## Project Repository
 
-https://github.com/wcm24b126-hue/medichannel-backend
+https://github.com/ashandhanushka660/medichannel-backend-react
