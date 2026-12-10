@@ -137,6 +137,34 @@ public class DoctorPortalController {
         );
     }
 
+    @PatchMapping("/appointments/{appointmentId}/cancel")
+    public ResponseEntity<DoctorAppointmentResponse> cancelAppointment(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID appointmentId,
+            @jakarta.validation.Valid @RequestBody CancelAppointmentRequest request
+    ) {
+        return ResponseEntity.ok(
+                appointmentService.cancelAppointmentByDoctor(
+                        userId(jwt),
+                        appointmentId,
+                        request.reason()
+                )
+        );
+    }
+
+    @PatchMapping("/appointments/{appointmentId}/arrive")
+    public ResponseEntity<DoctorAppointmentResponse> markArrived(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID appointmentId
+    ) {
+        return ResponseEntity.ok(
+                appointmentService.markArrivedByDoctor(
+                        userId(jwt),
+                        appointmentId
+                )
+        );
+    }
+
     @PatchMapping("/appointments/{appointmentId}/start")
     public ResponseEntity<DoctorAppointmentResponse> startConsultation(
             @AuthenticationPrincipal Jwt jwt,

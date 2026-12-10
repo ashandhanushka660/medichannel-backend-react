@@ -872,6 +872,62 @@ public class AppointmentService {
         return toDoctorResponse(saved);
     }
 
+    @Transactional
+    public DoctorAppointmentResponse cancelAppointmentByDoctor(
+            UUID doctorUserId,
+            UUID appointmentId,
+            String reason
+    ) {
+        Appointment appointment = findDoctorAppointment(
+                doctorUserId,
+                appointmentId
+        );
+        if (!"ACCEPTED".equals(appointment.getAcceptanceStatus())) {
+            throw new ConflictException(
+                    "Only an accepted appointment can be cancelled by the doctor."
+            );
+        }
+        if (appointment.getStatus() != AppointmentStatus.BOOKED
+                && appointment.getStatus() != AppointmentStatus.CHECKED_IN
+                && appointment.getStatus() != AppointmentStatus.ARRIVED) {
+            throw new ConflictException(
+                    "This appointment can no longer be cancelled."
+            );
+        }
+        ensureBeforeDoctorActionCutoff(appointment.getSession());
+
+        String trimmedReason = reason == null ? "" : reason.trim();
+        if (trimmedReason.isBlank()) {
+            throw new IllegalArgumentException(
+                    "A cancellation reason is required."
+            );
+        }
+        if (trimmedReason.length() > 500) {
+            trimmedReason = trimmedReason.substring(0, 500);
+        }
+
+        appointment.cancelByStaff(
+                clock.instant(),
+                dataProtectionService.encrypt(trimmedReason)
+        );
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        notifyAppointmentCancelled(saved);
+        if (saved.getPaymentStatus() == PaymentStatus.PAID) {
+            notifyManualRefundRequired(saved);
+        }
+        publishQueue(saved);
+        auditLogService.log(
+                doctorUserId,
+                "DOCTOR",
+                "APPOINTMENT_CANCELLED",
+                "Assigned doctor cancelled appointment "
+                        + saved.getId(),
+                null,
+                saved.getId()
+        );
+        return toDoctorResponse(saved);
+    }
+
     /**
      * Delays one appointment and every active appointment behind it in the
      * same session. Earlier patients are unaffected; a later cancellation
@@ -885,20 +941,27 @@ public class AppointmentService {
             UUID appointmentId,
             int minutes
     ) {
-        if (!"MANAGER".equalsIgnoreCase(role)
+        boolean doctor = "DOCTOR".equalsIgnoreCase(role);
+        if (!doctor && !"MANAGER".equalsIgnoreCase(role)
                 && !"ADMIN".equalsIgnoreCase(role)) {
             throw new ForbiddenOperationException(
-                    "Only a manager or administrator can delay a patient queue."
+                    "Only the assigned doctor, a manager, or an administrator can delay a patient queue."
             );
         }
         if (minutes < 0) {
             throw new IllegalArgumentException("Delay cannot be negative.");
         }
 
-        Appointment target = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Appointment was not found."
-                ));
+        Appointment target = doctor
+                ? findDoctorAppointment(userId, appointmentId)
+                : appointmentRepository.findById(appointmentId)
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Appointment was not found."
+                        ));
+
+        if (doctor) {
+            ensureBeforeDoctorActionCutoff(target.getSession());
+        }
 
         if (target.getAppointmentNumber() == null
                 || !ACTIVE_STATUSES.contains(target.getStatus())) {
@@ -934,7 +997,7 @@ public class AppointmentService {
         publishQueue(target);
         auditLogService.log(
                 userId,
-                role,
+                role.toUpperCase(java.util.Locale.ROOT),
                 "QUEUE_DELAY_APPLIED",
                 "Appointment #" + target.getAppointmentNumber()
                         + " delayed by " + minutes
@@ -1021,6 +1084,62 @@ public class AppointmentService {
     }
 
     @Transactional
+    public DoctorAppointmentResponse markArrivedByDoctor(
+            UUID doctorUserId,
+            UUID appointmentId
+    ) {
+        Appointment appointment = findDoctorAppointment(
+                doctorUserId,
+                appointmentId
+        );
+        if (appointment.getStatus() != AppointmentStatus.BOOKED
+                && appointment.getStatus() != AppointmentStatus.CHECKED_IN) {
+            throw new ConflictException(
+                    "Only booked appointments can be marked as arrived."
+            );
+        }
+        if (!"ACCEPTED".equals(appointment.getAcceptanceStatus())) {
+            throw new ConflictException(
+                    "The doctor must accept the appointment before arrival."
+            );
+        }
+        if (appointment.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new ConflictException(
+                    "The appointment must be paid before arrival."
+            );
+        }
+        if (appointment.getSession().getConsultationType()
+                != ConsultationType.PHYSICAL) {
+            throw new ConflictException(
+                    "Only physical appointments can be marked as arrived."
+            );
+        }
+
+        appointment.markArrived(clock.instant());
+        Appointment saved = appointmentRepository.saveAndFlush(appointment);
+        notificationService.createOnceForAppointment(
+                saved.getPatient().getUser().getId(),
+                NotificationType.APPOINTMENT_ARRIVED,
+                "Arrival recorded",
+                "Your arrival for appointment #"
+                        + saved.getAppointmentNumber()
+                        + " has been recorded.",
+                saved.getId()
+        );
+        publishQueue(saved);
+        auditLogService.log(
+                doctorUserId,
+                "DOCTOR",
+                "Appointment arrived",
+                "Arrival confirmed by the assigned doctor (appointmentId="
+                        + saved.getId() + ")",
+                null,
+                saved.getId()
+        );
+        return toDoctorResponse(saved);
+    }
+
+    @Transactional
     public DoctorAppointmentResponse startConsultation(
             UUID doctorUserId,
             UUID appointmentId
@@ -1029,6 +1148,25 @@ public class AppointmentService {
                 doctorUserId,
                 appointmentId
         );
+
+        boolean earlierAppointmentStillActive = appointmentRepository
+                .findBySession_IdAndDoctorHiddenAtIsNullOrderByAppointmentNumberAsc(
+                        appointment.getSession().getId()
+                )
+                .stream()
+                .anyMatch(candidate ->
+                        candidate.getAppointmentNumber() != null
+                                && appointment.getAppointmentNumber() != null
+                                && candidate.getAppointmentNumber()
+                                        < appointment.getAppointmentNumber()
+                                && ACTIVE_STATUSES.contains(
+                                        candidate.getStatus()
+                                ));
+        if (earlierAppointmentStillActive) {
+            throw new ConflictException(
+                    "Consultations must follow the appointment number queue. Resolve earlier appointments first."
+            );
+        }
 
         ensureSessionAcceptsConsultation(appointment);
 
@@ -1209,6 +1347,11 @@ public class AppointmentService {
         if (!"ACCEPTED".equals(appointment.getAcceptanceStatus())) {
             throw new ConflictException(
                     "The doctor must accept the appointment before marking a no-show."
+            );
+        }
+        if (appointment.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new ConflictException(
+                    "The appointment must be paid before it can be marked as a no-show."
             );
         }
 
@@ -1512,6 +1655,36 @@ public class AppointmentService {
                 || status == SessionStatus.SCHEDULED) {
             throw new ConflictException(
                     "The consultation session is not currently active."
+            );
+        }
+    }
+
+    private void ensureBeforeDoctorActionCutoff(DoctorSession session) {
+        if (session.getStatus() != SessionStatus.SCHEDULED
+                && session.getStatus() != SessionStatus.OPEN) {
+            throw new ConflictException(
+                    "Doctors may only cancel or delay appointments while the session is scheduled."
+            );
+        }
+        LocalDateTime deadline = LocalDateTime.of(
+                session.getSessionDate(),
+                session.getStartTime()
+        ).minusMinutes(
+                ClinicSchedule.bookingCloseMinutes(
+                        session.getConsultationType()
+                )
+        );
+        LocalDateTime now = LocalDateTime.now(
+                clock.withZone(TimeConfiguration.APPLICATION_ZONE)
+        );
+        int cutoffMinutes = ClinicSchedule.bookingCloseMinutes(
+                session.getConsultationType()
+        );
+        if (now.isAfter(deadline)) {
+            throw new ConflictException(
+                    "Doctor cancellation and delay actions close "
+                            + cutoffMinutes
+                            + " minutes before the session starts."
             );
         }
     }

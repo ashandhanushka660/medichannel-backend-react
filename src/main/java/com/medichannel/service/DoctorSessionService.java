@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.medichannel.config.ClinicSchedule;
+import com.medichannel.config.TimeConfiguration;
 import com.medichannel.dto.common.PagedResponse;
 import com.medichannel.dto.directory.AvailableDoctorResponse;
 import com.medichannel.dto.queue.SessionQueueSummary;
@@ -648,6 +649,7 @@ public class DoctorSessionService {
                 actorUserId,
                 actorRole
         );
+        ensureDoctorMayChangeSession(session, actorRole);
         String trimmedReason = reason == null ? "" : reason.trim();
         if (trimmedReason.isBlank()) {
             throw new IllegalArgumentException(
@@ -695,7 +697,7 @@ public class DoctorSessionService {
         appointmentRepository.flush();
         publishQueue(session);
         auditLogService.logCurrent(
-                "MANAGER",
+                actorRole.toUpperCase(Locale.ROOT),
                 "Session cancelled",
 
                 "Session cancelled (sessionId=" + session.getId()
@@ -713,10 +715,11 @@ public class DoctorSessionService {
             UUID actorUserId,
             String actorRole
     ) {
-        if (!"MANAGER".equalsIgnoreCase(actorRole)
+        boolean doctor = "DOCTOR".equalsIgnoreCase(actorRole);
+        if (!doctor && !"MANAGER".equalsIgnoreCase(actorRole)
                 && !"ADMIN".equalsIgnoreCase(actorRole)) {
             throw new ForbiddenOperationException(
-                    "Only a manager or administrator can delay a session."
+                    "Only the assigned doctor, a manager, or an administrator can delay a session."
             );
         }
         DoctorSession session = requireActorCanManage(
@@ -724,6 +727,7 @@ public class DoctorSessionService {
                 actorUserId,
                 actorRole
         );
+        ensureDoctorMayChangeSession(session, actorRole);
         session.updateDelay(delayMinutes);
         publishQueue(session);
 
@@ -757,7 +761,7 @@ public class DoctorSessionService {
         }
 
         auditLogService.logCurrent(
-                "MANAGER",
+                actorRole.toUpperCase(Locale.ROOT),
                 "Session delayed",
 
                 "Session delayed (sessionId=" + session.getId()
@@ -766,6 +770,42 @@ public class DoctorSessionService {
                 null
         );
         return toResponse(session);
+    }
+
+    private void ensureDoctorMayChangeSession(
+            DoctorSession session,
+            String actorRole
+    ) {
+        if (!"DOCTOR".equalsIgnoreCase(actorRole)) {
+            return;
+        }
+        if (session.getStatus() != SessionStatus.SCHEDULED
+                && session.getStatus() != SessionStatus.OPEN) {
+            throw new ConflictException(
+                    "Doctors may only cancel or delay scheduled sessions."
+            );
+        }
+
+        LocalDateTime deadline = LocalDateTime.of(
+                session.getSessionDate(),
+                session.getStartTime()
+        ).minusMinutes(
+                ClinicSchedule.bookingCloseMinutes(
+                        session.getConsultationType()
+                )
+        );
+        LocalDateTime now = LocalDateTime.now(
+                clock.withZone(TimeConfiguration.APPLICATION_ZONE)
+        );
+        if (now.isAfter(deadline)) {
+            throw new ConflictException(
+                    "Doctor cancellation and delay actions close "
+                            + ClinicSchedule.bookingCloseMinutes(
+                                    session.getConsultationType()
+                            )
+                            + " minutes before the session starts."
+            );
+        }
     }
 
     // Doctor portal: the authenticated doctor's own sessions.

@@ -165,7 +165,11 @@ class ConsultationLifecyclePostgresIntegrationTests {
         mockMvc.perform(
                 patch(DOCTOR_URL + "/" + appointmentId + "/arrive")
                         .with(doctorJwt(fixture.doctorUserId()))
-        ).andExpect(status().isNotFound());
+        ).andExpect(status().isConflict());
+        mockMvc.perform(
+                patch(DOCTOR_URL + "/" + appointmentId + "/no-show")
+                        .with(doctorJwt(fixture.doctorUserId()))
+        ).andExpect(status().isConflict());
 
         mockMvc.perform(
                 patch("/api/v1/admin/appointments/"
@@ -199,9 +203,8 @@ class ConsultationLifecyclePostgresIntegrationTests {
                 .andExpect(jsonPath("$.paidAt").isNotEmpty());
 
         mockMvc.perform(
-                patch("/api/v1/admin/appointments/"
-                        + appointmentId + "/arrive")
-                        .with(adminJwt(fixture.adminUserId()))
+                patch(DOCTOR_URL + "/" + appointmentId + "/arrive")
+                        .with(doctorJwt(fixture.doctorUserId()))
         )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ARRIVED"))
@@ -443,6 +446,106 @@ class ConsultationLifecyclePostgresIntegrationTests {
         )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("NO_SHOW"));
+    }
+
+    @Test
+    void doctorMustResolveEarlierQueueNumbersBeforeStartingConsultation()
+            throws Exception {
+        TestFixture fixture = createFixture();
+        String firstId = bookAppointment(
+                fixture.sessionId(),
+                fixture.patientUserId()
+        );
+        String secondId = bookAppointment(
+                fixture.sessionId(),
+                fixture.secondPatientUserId()
+        );
+
+        for (String appointmentId : List.of(firstId, secondId)) {
+            acceptAppointment(appointmentId, fixture.doctorUserId());
+            recordPayment(appointmentId, appointmentId.equals(firstId)
+                    ? fixture.patientUserId()
+                    : fixture.secondPatientUserId());
+            receptionArrive(appointmentId, fixture.adminUserId());
+        }
+
+        mockMvc.perform(
+                patch(DOCTOR_URL + "/" + secondId + "/start")
+                        .with(doctorJwt(fixture.doctorUserId()))
+        ).andExpect(status().isConflict());
+
+        mockMvc.perform(
+                patch(DOCTOR_URL + "/" + firstId + "/start")
+                        .with(doctorJwt(fixture.doctorUserId()))
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_CONSULTATION"));
+
+        mockMvc.perform(
+                patch(DOCTOR_URL + "/" + secondId + "/start")
+                        .with(doctorJwt(fixture.doctorUserId()))
+        ).andExpect(status().isConflict());
+    }
+
+    @Test
+    void assignedDoctorCanDelayAndCancelAppointmentsBeforeTheCutoff()
+            throws Exception {
+        TestFixture fixture = createFixture();
+        String appointmentId = bookAppointment(
+                fixture.sessionId(),
+                fixture.patientUserId()
+        );
+        acceptAppointment(appointmentId, fixture.doctorUserId());
+
+        mockMvc.perform(
+                patch(APPOINTMENTS_URL + "/" + appointmentId + "/delay")
+                        .with(doctorJwt(fixture.doctorUserId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"delayMinutes": 5}
+                                """)
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.appointmentId").value(appointmentId));
+
+        mockMvc.perform(
+                patch(DOCTOR_URL + "/" + appointmentId + "/cancel")
+                        .with(doctorJwt(fixture.doctorUserId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason": "Doctor schedule changed"}
+                                """)
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void assignedDoctorCanDelayAndCancelScheduledSessionsBeforeTheCutoff()
+            throws Exception {
+        TestFixture fixture = createFixture();
+
+        mockMvc.perform(
+                patch("/api/v1/sessions/" + fixture.sessionId() + "/delay")
+                        .with(doctorJwt(fixture.doctorUserId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"delayMinutes": 15}
+                                """)
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.delayMinutes").value(15));
+
+        mockMvc.perform(
+                patch("/api/v1/sessions/" + fixture.sessionId() + "/cancel")
+                        .with(doctorJwt(fixture.doctorUserId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason": "Doctor schedule changed"}
+                                """)
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
 
     @Test

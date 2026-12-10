@@ -179,20 +179,33 @@ Authenticated patient's payment history, newest first.
 | `GET` | `/doctor/profile` | Own doctor profile |
 | `GET` | `/doctor/appointments?date=&status=` | Own appointments |
 | `GET` | `/doctor/appointments/{appointmentId}` | One appointment |
+| `PATCH` | `/doctor/appointments/{appointmentId}/accept` | Accept a pending unpaid booking |
+| `PATCH` | `/doctor/appointments/{appointmentId}/decline` | Decline a pending unpaid booking |
+| `PATCH` | `/doctor/appointments/{appointmentId}/cancel` | Cancel an accepted appointment before the session cutoff |
+| `PATCH` | `/doctor/appointments/{appointmentId}/arrive` | Record physical patient arrival |
 | `PATCH` | `/doctor/appointments/{appointmentId}/start` | Start consultation |
 | `PATCH` | `/doctor/appointments/{appointmentId}/complete` | Complete consultation |
 | `PATCH` | `/doctor/appointments/{appointmentId}/no-show` | Mark no-show |
 | `PATCH` | `/doctor/appointments/{appointmentId}/hide` | Clear a closed row from this doctor's session history view |
 | `GET` | `/doctor/sessions?date=` | Own sessions |
+| `GET` | `/doctor/sessions/{sessionId}/queue` | Own session queue, ordered by appointment number |
 
 Rules:
-- Reception staff marks a paid, doctor-accepted physical appointment as
-  arrived (`BOOKED → ARRIVED`) through the admin reception endpoint below.
+- Acceptance makes patient payment available; decline is for pending, unpaid
+  bookings and requires a reason.
+- The assigned doctor may cancel accepted appointments and delay their queue
+  only until the session cutoff: 60 minutes for physical and 30 minutes for
+  online sessions. Paid cancellations notify staff that a manual refund is
+  required.
+- The assigned doctor may record arrival for a paid, accepted physical
+  appointment (`BOOKED`/`CHECKED_IN → ARRIVED`).
 - A physical consultation starts from `ARRIVED`; an online consultation starts
   from `BOOKED`. Both require `PAID`, doctor acceptance and an `OPEN` or
-  `IN_PROGRESS` session; each becomes `IN_CONSULTATION`.
+  `IN_PROGRESS` session; each becomes `IN_CONSULTATION`. Earlier active
+  appointment numbers in the same session must be resolved first.
 - Complete requires `IN_CONSULTATION`; becomes `COMPLETED`.
-- No-show is allowed from `BOOKED`/`ARRIVED`.
+- No-show requires doctor acceptance and payment, and is allowed from
+  `BOOKED`/`CHECKED_IN`/`ARRIVED`.
 - Hide is allowed only for `COMPLETED`, `NO_SHOW` or `CANCELLED` rows and only
   affects this doctor's queue/history view.
 - All operations are scoped to the doctor's own appointments (`404` otherwise).
@@ -376,8 +389,13 @@ return `409`. Unknown role filters return `400`.
 | `PATCH` | `/sessions/{sessionId}/open` | ADMIN/MANAGER |
 | `PATCH` | `/sessions/{sessionId}/start` | ADMIN/MANAGER |
 | `PATCH` | `/sessions/{sessionId}/complete` | ADMIN/MANAGER |
-| `PATCH` | `/sessions/{sessionId}/cancel` | ADMIN/MANAGER |
-| `PATCH` | `/sessions/{sessionId}/delay` | ADMIN/MANAGER |
+| `PATCH` | `/sessions/{sessionId}/cancel` | ADMIN/MANAGER; assigned DOCTOR before cutoff |
+| `PATCH` | `/sessions/{sessionId}/delay` | ADMIN/MANAGER; assigned DOCTOR before cutoff |
+
+Assigned doctors may only cancel or delay their own `SCHEDULED` or `OPEN`
+sessions, up to 60 minutes before a physical session or 30 minutes before an
+online session. Managers and administrators retain their existing management
+permissions.
 
 Create/update request:
 

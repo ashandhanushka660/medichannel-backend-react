@@ -32,6 +32,7 @@ import com.medichannel.entity.User;
 import com.medichannel.enums.AppointmentStatus;
 import com.medichannel.enums.ConsultationType;
 import com.medichannel.enums.PaymentStatus;
+import com.medichannel.enums.SessionStatus;
 import com.medichannel.exception.ConflictException;
 import com.medichannel.repository.AppointmentRepository;
 import com.medichannel.repository.DoctorSessionRepository;
@@ -147,6 +148,7 @@ class PatientCancellationRuleUnitTests {
         when(session.getFeeLkr()).thenReturn(new BigDecimal("2500.00"));
         when(session.getDoctor()).thenReturn(doctor);
         when(session.getConsultationType()).thenReturn(ConsultationType.PHYSICAL);
+        when(session.getStatus()).thenReturn(SessionStatus.OPEN);
         when(session.getRoom()).thenReturn(null);
 
         SessionQueueSummary summary = mock(SessionQueueSummary.class);
@@ -257,6 +259,70 @@ class PatientCancellationRuleUnitTests {
         assertThatCode(() -> atDeadline.cancelMyAppointment(
                 userId, appointment.getId(), REASON))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void doctorCancellationAndQueueDelayCloseAtThePhysicalCutoff() {
+        Appointment appointment = bookedPendingAppointment(
+                AppointmentStatus.BOOKED,
+                PaymentStatus.PENDING
+        );
+        when(appointmentRepository.findByIdAndSession_Doctor_User_Id(
+                appointment.getId(),
+                userId
+        )).thenReturn(Optional.of(appointment));
+        when(accessPolicy.isAssignedDoctor(appointment, userId)).thenReturn(true);
+        AppointmentService afterDeadline = serviceAt(
+                Instant.parse("2026-11-27T06:30:01Z")
+        );
+
+        assertThatThrownBy(() -> afterDeadline.cancelAppointmentByDoctor(
+                userId,
+                appointment.getId(),
+                REASON
+        ))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("60 minutes before");
+
+        assertThatThrownBy(() -> afterDeadline.delayAppointmentQueue(
+                userId,
+                "DOCTOR",
+                appointment.getId(),
+                5
+        ))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("60 minutes before");
+
+        verify(appointment, never()).cancelByStaff(any(), any());
+        verify(appointmentRepository, never()).saveAndFlush(any(Appointment.class));
+    }
+
+    @Test
+    void doctorCancellationUsesTheThirtyMinuteOnlineCutoff() {
+        Appointment appointment = bookedPendingAppointment(
+                AppointmentStatus.BOOKED,
+                PaymentStatus.PENDING
+        );
+        when(appointment.getSession().getConsultationType())
+                .thenReturn(ConsultationType.ONLINE);
+        when(appointmentRepository.findByIdAndSession_Doctor_User_Id(
+                appointment.getId(),
+                userId
+        )).thenReturn(Optional.of(appointment));
+        when(accessPolicy.isAssignedDoctor(appointment, userId)).thenReturn(true);
+        AppointmentService afterDeadline = serviceAt(
+                Instant.parse("2026-11-27T07:00:01Z")
+        );
+
+        assertThatThrownBy(() -> afterDeadline.cancelAppointmentByDoctor(
+                userId,
+                appointment.getId(),
+                REASON
+        ))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("30 minutes before");
+
+        verify(appointment, never()).cancelByStaff(any(), any());
     }
 
     @Test
