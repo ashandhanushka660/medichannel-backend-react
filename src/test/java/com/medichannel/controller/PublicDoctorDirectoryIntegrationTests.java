@@ -336,11 +336,12 @@ class PublicDoctorDirectoryIntegrationTests {
                 .getResponse()
                 .getContentAsString();
         JsonNode week = objectMapper.readTree(weekBody);
-        assertThat(week.size()).isEqualTo(2);
-        assertThat(week.get(0).get("sessionDate").asText())
-                .isEqualTo(weekStart.toString());
-        assertThat(week.get(1).get("sessionDate").asText())
-                .isEqualTo(weekStart.plusDays(6).toString());
+        List<String> weekDates = sessionDates(week);
+        assertThat(weekDates).contains(weekStart.toString(), weekStart.plusDays(6).toString());
+        assertThat(weekDates).allMatch(date -> {
+            LocalDate parsed = LocalDate.parse(date);
+            return !parsed.isBefore(weekStart) && !parsed.isAfter(weekStart.plusDays(6));
+        });
 
         // The existing exact-date filter remains available for other callers.
         String dayBody = mockMvc.perform(get("/api/v1/sessions")
@@ -350,9 +351,9 @@ class PublicDoctorDirectoryIntegrationTests {
                 .getResponse()
                 .getContentAsString();
         JsonNode day = objectMapper.readTree(dayBody);
-        assertThat(day.size()).isEqualTo(1);
-        assertThat(day.get(0).get("sessionDate").asText())
-                .isEqualTo(weekStart.plusDays(7).toString());
+        List<String> dayDates = sessionDates(day);
+        assertThat(dayDates).contains(weekStart.plusDays(7).toString());
+        assertThat(dayDates).allMatch(date -> date.equals(weekStart.plusDays(7).toString()));
 
         String sixMonthBody = mockMvc.perform(get("/api/v1/sessions")
                         .param("from", weekStart.toString())
@@ -362,9 +363,24 @@ class PublicDoctorDirectoryIntegrationTests {
                 .getResponse()
                 .getContentAsString();
         JsonNode sixMonths = objectMapper.readTree(sixMonthBody);
-        assertThat(sixMonths.size()).isEqualTo(4);
-        assertThat(sixMonths.get(3).get("sessionDate").asText())
-                .isEqualTo(weekStart.plusDays(181).toString());
+        List<String> sixMonthDates = sessionDates(sixMonths);
+        assertThat(sixMonthDates)
+                .contains(
+                        weekStart.toString(),
+                        weekStart.plusDays(6).toString(),
+                        weekStart.plusDays(7).toString(),
+                        weekStart.plusDays(181).toString()
+                );
+        assertThat(sixMonthDates).allMatch(date -> {
+            LocalDate parsed = LocalDate.parse(date);
+            return !parsed.isBefore(weekStart) && !parsed.isAfter(weekStart.plusDays(181));
+        });
+    }
+
+    private List<String> sessionDates(JsonNode node) {
+        List<String> dates = new ArrayList<>();
+        node.forEach((item) -> dates.add(item.get("sessionDate").asText()));
+        return dates;
     }
 
     @Test

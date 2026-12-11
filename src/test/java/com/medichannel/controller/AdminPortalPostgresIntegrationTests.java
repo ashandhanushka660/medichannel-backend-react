@@ -454,6 +454,10 @@ class AdminPortalPostgresIntegrationTests {
         TestFixture fixture = createFixture();
         String unique = UUID.randomUUID().toString().replace("-", "");
         String email = "login.doctor." + unique + "@example.test";
+        String registrationNumber = String.format(
+                "SLMC-%05d",
+                java.util.concurrent.ThreadLocalRandom.current().nextInt(90000, 100000)
+        );
         String initialPassword = "InitialPass12345!";
         String resetPassword = "ResetPass12345!";
 
@@ -470,7 +474,7 @@ class AdminPortalPostgresIntegrationTests {
                         "confirmPassword", initialPassword,
                         "firstName", "Login",
                         "lastName", "Doctor",
-                        "registrationNumber", "LOGIN-" + unique,
+                        "registrationNumber", registrationNumber,
                         "qualification", "MBBS",
                         "specialisationId", specialisation.getId(),
                         "consultationFee", new BigDecimal("2000.00")

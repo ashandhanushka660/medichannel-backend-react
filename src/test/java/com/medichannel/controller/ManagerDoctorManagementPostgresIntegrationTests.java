@@ -70,6 +70,10 @@ class ManagerDoctorManagementPostgresIntegrationTests {
     @Test
     void managerRosterIncludesUnavailableDoctorsAndSupportsEditPersistence() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String registrationNumber = String.format(
+                "SLMC-%05d",
+                java.util.concurrent.ThreadLocalRandom.current().nextInt(90000, 100000)
+        );
         User manager = createUser("MANAGER", "mgr-" + suffix + "@test.local");
         User customer = createUser("CUSTOMER", "cust-" + suffix + "@test.local");
         User docUser = createUser("DOCTOR", "doc-" + suffix + "@test.local");
@@ -81,7 +85,7 @@ class ManagerDoctorManagementPostgresIntegrationTests {
                 spec,
                 "KasunTest",
                 "PereraTest",
-                "SLMC-MGMT-" + suffix,
+                registrationNumber,
                 "MBBS, MD",
                 "Initial bio",
                 new BigDecimal("3500.00")
@@ -106,7 +110,7 @@ class ManagerDoctorManagementPostgresIntegrationTests {
         mockMvc.perform(get("/api/v1/doctors/manage").with(tokenFor(manager.getId(), "MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.doctorId == '" + unavailableDoc.getId() + "')].registrationNumber")
-                        .value(hasItem("SLMC-MGMT-" + suffix)))
+                        .value(hasItem(registrationNumber)))
                 .andExpect(jsonPath("$[?(@.doctorId == '" + unavailableDoc.getId() + "')].available")
                         .value(hasItem(false)));
 
@@ -115,13 +119,13 @@ class ManagerDoctorManagementPostgresIntegrationTests {
                 {
                   "firstName": "KasunTest",
                   "lastName": "PereraUpdated",
-                  "registrationNumber": "SLMC-MGMT-%s",
+                  "registrationNumber": "%s",
                   "qualification": "MBBS, MD (Cardiology)",
                   "biography": "Updated bio for QA verification",
                   "specialisationId": "%s",
                   "consultationFee": 4200.00
                 }
-                """.formatted(suffix, spec.getId());
+                """.formatted(registrationNumber, spec.getId());
 
         mockMvc.perform(put("/api/v1/doctors/" + unavailableDoc.getId())
                         .with(tokenFor(manager.getId(), "MANAGER"))
@@ -145,12 +149,12 @@ class ManagerDoctorManagementPostgresIntegrationTests {
                 {
                   "firstName": "KasunTest",
                   "lastName": "PereraAdminEdit",
-                  "registrationNumber": "SLMC-MGMT-%s",
+                  "registrationNumber": "%s",
                   "qualification": "MBBS",
                   "specialisationId": "%s",
                   "consultationFee": 4300.00
                 }
-                """.formatted(suffix, spec.getId());
+                """.formatted(registrationNumber, spec.getId());
 
         mockMvc.perform(put("/api/v1/doctors/" + unavailableDoc.getId())
                         .with(tokenFor(manager.getId(), "MANAGER"))

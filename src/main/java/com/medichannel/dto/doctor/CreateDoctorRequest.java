@@ -38,7 +38,7 @@ public record CreateDoctorRequest(
         String lastName,
 
         @NotBlank
-        @Size(max = 100)
+        @Size(max = 20, message = "Registration number must not exceed 20 characters.")
         String registrationNumber,
 
         @Size(max = 255)

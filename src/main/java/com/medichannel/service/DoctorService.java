@@ -285,13 +285,7 @@ public class DoctorService {
     }
 
     private String normalizeRegistrationNumber(String number) {
-        if (number == null || number.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Registration number is required."
-            );
-        }
-
-        return number.trim().toUpperCase(Locale.ROOT);
+        return SlmcRegistrationNumber.normalize(number);
     }
 
     private String normalizeRequiredText(String value, String fieldName) {
