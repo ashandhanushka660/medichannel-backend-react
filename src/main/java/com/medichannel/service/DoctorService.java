@@ -186,6 +186,13 @@ public class DoctorService {
     }
 
     @Transactional(readOnly = true)
+    public List<DoctorResponse> getAllDoctorsForManagement() {
+        return doctorRepository.findAllForManagement().stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public DoctorResponse getPublicDoctor(UUID doctorId) {
         Doctor doctor = doctorRepository.findPublicDoctorById(doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -223,7 +230,9 @@ public class DoctorService {
                 normalizeRequiredText(request.lastName(), "Last name"),
                 registrationNumber,
                 normalizeOptionalText(request.qualification()),
-                doctor.getBiography(),
+                request.biography() == null
+                        ? doctor.getBiography()
+                        : normalizeOptionalText(request.biography()),
                 request.consultationFee()
         );
 

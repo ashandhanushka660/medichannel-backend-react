@@ -95,4 +95,17 @@ public interface DoctorRepository extends JpaRepository<Doctor, UUID> {
             ORDER BY d.available DESC, d.firstName, d.lastName
             """)
     List<Doctor> findPublicDirectoryIncludingUnavailable();
+
+    /**
+     * Manager/Admin roster: returns every doctor profile (including unavailable
+     * doctors and inactive specialisations) so management can edit any profile.
+     */
+    @Query("""
+            SELECT d
+            FROM Doctor d
+            JOIN FETCH d.specialisation s
+            JOIN FETCH d.user u
+            ORDER BY d.available DESC, d.firstName, d.lastName
+            """)
+    List<Doctor> findAllForManagement();
 }

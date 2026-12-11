@@ -301,6 +301,12 @@ public class SecurityConfig {
                                 "/api/v1/manager/**"
                         ).hasAnyRole("ADMIN", "MANAGER")
 
+                        // Admin/Manager full doctor roster (including unavailable doctors).
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/doctors/manage"
+                        ).hasAnyRole("ADMIN", "MANAGER")
+
                         // Public doctor directory and details.
                         .requestMatchers(
                                 HttpMethod.GET,
