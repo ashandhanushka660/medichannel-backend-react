@@ -87,6 +87,10 @@ class ClinicScheduleTest {
         assertThat(ClinicSchedule.isBreak(LocalTime.of(12, 30))).isTrue();
         assertThat(ClinicSchedule.isBreak(LocalTime.of(13, 0))).isTrue();
         assertThat(ClinicSchedule.isBreak(LocalTime.of(13, 30))).isFalse();
+        assertThat(ClinicSchedule.bookingCutoff(
+                LocalTime.of(13, 0),
+                ConsultationType.ONLINE
+        )).isEqualTo(LocalTime.MAX);
         assertThat(ClinicSchedule.START_TIME).isEqualTo(LocalTime.of(7, 0));
         assertThat(ClinicSchedule.END_TIME).isEqualTo(LocalTime.of(16, 0));
         assertThat(ClinicSchedule.SAME_DAY_BOOKING_CUTOFF)

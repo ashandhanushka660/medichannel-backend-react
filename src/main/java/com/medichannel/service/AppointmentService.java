@@ -132,6 +132,13 @@ public class AppointmentService {
         Patient patient = getEligiblePatient(authenticatedUserId);
 
         DoctorSession session = findBookableSession(request.sessionId(), true);
+        if (request.period() != null
+                && request.period()
+                        != ClinicSchedule.periodFor(session.getStartTime())) {
+            throw new IllegalArgumentException(
+                    "The selected period does not match the consultation session."
+            );
+        }
         AppointmentResponse response = createAppointment(session, patient, request.reason());
         auditLogService.log(
                 authenticatedUserId,
@@ -1816,6 +1823,13 @@ public class AppointmentService {
                 clock.withZone(TimeConfiguration.APPLICATION_ZONE)
         );
 
+        if (session.getSessionDate().equals(now.toLocalDate())
+                && ClinicSchedule.isBreak(now.toLocalTime())) {
+            throw new ConflictException(
+                    "Number issuing is closed during the 12:30–13:30 break."
+            );
+        }
+
         ConsultationPeriod period = ClinicSchedule.periodFor(
                 session.getStartTime()
         );
@@ -1828,6 +1842,19 @@ public class AppointmentService {
             throw new ConflictException(
                     "Number issuing for this period has ended. "
                             + "Choose tomorrow or a later date."
+            );
+        }
+
+        LocalDateTime bookingDeadline = LocalDateTime.of(
+                session.getSessionDate(),
+                session.getStartTime()
+        ).minusMinutes(ClinicSchedule.bookingCloseMinutes(
+                session.getConsultationType()
+        ));
+
+        if (!now.isBefore(bookingDeadline)) {
+            throw new ConflictException(
+                    "The booking deadline for this session has passed."
             );
         }
     }

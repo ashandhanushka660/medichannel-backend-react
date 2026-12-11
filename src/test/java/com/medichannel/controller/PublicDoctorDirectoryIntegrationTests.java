@@ -219,7 +219,7 @@ class PublicDoctorDirectoryIntegrationTests {
         assertThat(live.get("available").asBoolean()).isTrue();
         assertThat(live.get("defaultStartTime").asText()).isEqualTo("07:00:00");
         assertThat(live.get("defaultEndTime").asText()).isEqualTo("16:00:00");
-        assertThat(live.get("defaultHours").asInt()).isEqualTo(8);
+        assertThat(live.get("defaultHours").asInt()).isEqualTo(9);
         assertThat(live.get("minutesPerPatient").asInt())
                 .isEqualTo(ClinicSchedule.MINUTES_PER_PATIENT);
         assertThat(live.get("consultationType").asText()).isEqualTo("PHYSICAL");
@@ -233,7 +233,7 @@ class PublicDoctorDirectoryIntegrationTests {
         assertThat(off).isNotNull();
         assertThat(off.get("available").asBoolean()).isFalse();
         assertThat(off.get("sessionId").isNull()).isTrue();
-        assertThat(off.get("defaultHours").asInt()).isEqualTo(8);
+        assertThat(off.get("defaultHours").asInt()).isEqualTo(9);
     }
 
     @Test

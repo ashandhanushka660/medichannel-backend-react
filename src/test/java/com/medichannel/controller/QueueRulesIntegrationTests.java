@@ -187,7 +187,7 @@ class QueueRulesIntegrationTests {
                         date,
                         ClinicSchedule.EVENING_START,
                         ClinicSchedule.EVENING_END,
-                        ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION,
+                        ClinicSchedule.PATIENT_QUEUE_CAPACITY,
                         ClinicSchedule.MINUTES_PER_PATIENT
                 )
         );
@@ -203,9 +203,9 @@ class QueueRulesIntegrationTests {
         assertThat(estimateFor(fixture.patient(1), morning.get(0)))
                 .isEqualTo(LocalDateTime.of(date, LocalTime.of(7, 0)));
         assertThat(estimateFor(fixture.patient(30), morning.get(29)))
-                .isEqualTo(LocalDateTime.of(date, LocalTime.of(9, 25)));
+                .isEqualTo(LocalDateTime.of(date, LocalTime.of(11, 50)));
         assertThat(estimateFor(fixture.patient(31), firstAfternoon))
-                .isEqualTo(LocalDateTime.of(date, LocalTime.of(13, 0)));
+                .isEqualTo(LocalDateTime.of(date, LocalTime.of(13, 30)));
 
         appointmentService.delayAppointmentQueue(
                 fixture.managerId,
@@ -217,9 +217,9 @@ class QueueRulesIntegrationTests {
         assertThat(estimateFor(fixture.patient(1), morning.get(0)))
                 .isEqualTo(LocalDateTime.of(date, LocalTime.of(7, 20)));
         assertThat(estimateFor(fixture.patient(30), morning.get(29)))
-                .isEqualTo(LocalDateTime.of(date, LocalTime.of(9, 45)));
+                .isEqualTo(LocalDateTime.of(date, LocalTime.of(12, 10)));
         assertThat(estimateFor(fixture.patient(31), firstAfternoon))
-                .isEqualTo(LocalDateTime.of(date, LocalTime.of(13, 0)));
+                .isEqualTo(LocalDateTime.of(date, LocalTime.of(13, 30)));
     }
 
     @Test
@@ -269,7 +269,7 @@ class QueueRulesIntegrationTests {
                         LocalDate.now(ZoneId.of("Asia/Colombo")).plusDays(41),
                         ClinicSchedule.MORNING_START,
                         ClinicSchedule.MORNING_END,
-                        ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION,
+                        ClinicSchedule.PATIENT_QUEUE_CAPACITY,
                         ClinicSchedule.MINUTES_PER_PATIENT
                 )
         );
@@ -279,7 +279,7 @@ class QueueRulesIntegrationTests {
                         LocalDate.now(ZoneId.of("Asia/Colombo")).plusDays(42),
                         ClinicSchedule.EVENING_START,
                         ClinicSchedule.EVENING_END,
-                        ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION,
+                        ClinicSchedule.PATIENT_QUEUE_CAPACITY,
                         ClinicSchedule.MINUTES_PER_PATIENT
                 )
         );
@@ -304,7 +304,7 @@ class QueueRulesIntegrationTests {
                         date,
                         ClinicSchedule.MORNING_START,
                         ClinicSchedule.MORNING_END,
-                        ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION,
+                        ClinicSchedule.PATIENT_QUEUE_CAPACITY,
                         ClinicSchedule.MINUTES_PER_PATIENT
                 )
         );
@@ -314,13 +314,15 @@ class QueueRulesIntegrationTests {
                         date,
                         ClinicSchedule.EVENING_START,
                         ClinicSchedule.EVENING_END,
-                        ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION,
+                        ClinicSchedule.PATIENT_QUEUE_CAPACITY,
                         ClinicSchedule.MINUTES_PER_PATIENT
                 )
         );
 
-        assertThat(morning.maxAppointments()).isEqualTo(30);
-        assertThat(afternoon.maxAppointments()).isEqualTo(30);
+        assertThat(morning.maxAppointments())
+                .isEqualTo(ClinicSchedule.PATIENT_QUEUE_CAPACITY);
+        assertThat(afternoon.maxAppointments())
+                .isEqualTo(ClinicSchedule.PATIENT_QUEUE_CAPACITY);
 
         assertThatThrownBy(() -> doctorSessionService.createSession(
                 sessionRequest(
@@ -328,7 +330,7 @@ class QueueRulesIntegrationTests {
                         date,
                         ClinicSchedule.MORNING_START,
                         ClinicSchedule.MORNING_END,
-                        ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION,
+                        1,
                         ClinicSchedule.MINUTES_PER_PATIENT
                 )
         )).isInstanceOf(ConflictException.class)
@@ -343,22 +345,27 @@ class QueueRulesIntegrationTests {
         assertThatThrownBy(() -> doctorSessionService.createSession(
                 sessionRequest(fixture, base, 0, 5)
         )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("between 1 and 30");
+                .hasMessageContaining("between 1 and 60");
 
         assertThatThrownBy(() -> doctorSessionService.createSession(
-                sessionRequest(fixture, base.plusDays(1), 31, 5)
+                sessionRequest(
+                        fixture,
+                        base.plusDays(1),
+                        ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION + 1,
+                        5
+                )
         )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("between 1 and 30");
+                .hasMessageContaining("between 1 and 60");
 
         assertThatThrownBy(() -> doctorSessionService.createSession(
                 sessionRequest(fixture, base.plusDays(2), 1, 4)
         )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("exactly 5 minutes");
+                .hasMessageContaining("between 5 and 30 minutes");
 
         assertThatThrownBy(() -> doctorSessionService.createSession(
-                sessionRequest(fixture, base.plusDays(3), 1, 6)
+                sessionRequest(fixture, base.plusDays(3), 1, 31)
         )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("exactly 5 minutes");
+                .hasMessageContaining("between 5 and 30 minutes");
     }
 
     @Test
@@ -469,7 +476,7 @@ class QueueRulesIntegrationTests {
                     ClinicSchedule.MORNING_START,
                     ClinicSchedule.MORNING_END,
                     ConsultationType.ONLINE,
-                    ClinicSchedule.MAX_APPOINTMENTS_PER_SESSION
+                    ClinicSchedule.PATIENT_QUEUE_CAPACITY
             );
             session.updateSchedulingDetails(
                     ClinicSchedule.MINUTES_PER_PATIENT,

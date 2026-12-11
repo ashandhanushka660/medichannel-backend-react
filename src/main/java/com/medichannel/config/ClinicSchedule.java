@@ -48,6 +48,9 @@ public final class ClinicSchedule {
             LocalTime now,
             ConsultationType consultationType
     ) {
+        if (isBreak(now)) {
+            return LocalTime.MAX;
+        }
         LocalTime cutoff = now.plusMinutes(
                 bookingCloseMinutes(consultationType)
         );

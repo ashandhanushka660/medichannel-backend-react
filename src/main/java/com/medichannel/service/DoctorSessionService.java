@@ -144,7 +144,8 @@ public class DoctorSessionService {
     ) {
         validatePatientBookingWindow(
                 sessionDate,
-                period
+                period,
+                consultationType
         );
         LocalTime startTime = ClinicSchedule.periodStartTime(period);
         LocalTime endTime = ClinicSchedule.periodEndTime(period);
@@ -183,7 +184,8 @@ public class DoctorSessionService {
     ) {
         validatePatientBookingWindow(
                 sessionDate,
-                period
+                period,
+                consultationType
         );
         LocalTime startTime = ClinicSchedule.periodStartTime(period);
         LocalTime endTime = ClinicSchedule.periodEndTime(period);
@@ -278,7 +280,8 @@ public class DoctorSessionService {
 
     private void validatePatientBookingWindow(
             LocalDate sessionDate,
-            ConsultationPeriod period
+            ConsultationPeriod period,
+            ConsultationType consultationType
     ) {
         if (sessionDate == null || period == null) {
             throw new IllegalArgumentException(
@@ -293,13 +296,34 @@ public class DoctorSessionService {
             );
         }
 
-        if (sessionDate.equals(now.toLocalDate())
-                && !now.toLocalTime().isBefore(
-                        ClinicSchedule.periodEndTime(period)
-                )) {
+        if (!sessionDate.equals(now.toLocalDate())) {
+            return;
+        }
+
+        if (ClinicSchedule.isBreak(now.toLocalTime())) {
+            throw new ConflictException(
+                    "Number issuing is closed during the 12:30–13:30 break."
+            );
+        }
+
+        if (!now.toLocalTime().isBefore(
+                ClinicSchedule.periodEndTime(period)
+        )) {
             throw new ConflictException(
                     "Number issuing for this period has ended. "
                             + "Choose tomorrow or a later date."
+            );
+        }
+
+        LocalDateTime bookingDeadline = LocalDateTime.of(
+                sessionDate,
+                ClinicSchedule.periodStartTime(period)
+        ).minusMinutes(
+                ClinicSchedule.bookingCloseMinutes(consultationType)
+        );
+        if (!now.isBefore(bookingDeadline)) {
+            throw new ConflictException(
+                    "The booking deadline for this session has passed."
             );
         }
     }

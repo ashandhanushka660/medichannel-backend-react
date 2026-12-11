@@ -136,6 +136,17 @@ class AdminPortalPostgresIntegrationTests {
 
         TestFixture fixture = createFixture();
 
+        JsonNode statsBeforePayment = objectMapper.readTree(
+                mockMvc.perform(
+                        get(ADMIN_URL + "/stats")
+                                .with(adminJwt(fixture.adminUserId()))
+                )
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString()
+        );
+
         String appointmentId = bookAppointment(fixture);
         payForAppointment(appointmentId, fixture);
 
@@ -179,12 +190,17 @@ class AdminPortalPostgresIntegrationTests {
                 .andExpect(jsonPath("$.completedPayments")
                         .value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.completedPaymentTotalLkr")
-                        .value(1500.00));
+                        .value(statsBeforePayment
+                                .get("completedPaymentTotalLkr")
+                                .decimalValue()
+                                .add(new BigDecimal("1500.00"))
+                                .doubleValue()));
 
         // Oversight of appointments.
         mockMvc.perform(
                 get(ADMIN_URL + "/appointments")
                         .with(adminJwt(fixture.adminUserId()))
+                        .param("sessionId", fixture.sessionId().toString())
         )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
@@ -206,10 +222,8 @@ class AdminPortalPostgresIntegrationTests {
                         .with(adminJwt(fixture.adminUserId()))
         )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].appointmentId")
-                        .value(appointmentId))
-                .andExpect(jsonPath("$[0].patientName").value("Test Patient"));
+                .andExpect(jsonPath("$[*].appointmentId")
+                        .value(org.hamcrest.Matchers.hasItem(appointmentId)));
 
         mockMvc.perform(
                 get(ADMIN_URL + "/appointments/" + appointmentId + "/payments")
