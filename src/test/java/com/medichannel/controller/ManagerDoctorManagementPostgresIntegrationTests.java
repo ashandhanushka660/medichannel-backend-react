@@ -138,5 +138,31 @@ class ManagerDoctorManagementPostgresIntegrationTests {
                         .value(hasItem("PereraUpdated")))
                 .andExpect(jsonPath("$[?(@.doctorId == '" + unavailableDoc.getId() + "')].biography")
                         .value(hasItem("Updated bio for QA verification")));
+
+        // An update that omits biography (for example the admin account edit
+        // form) must preserve the stored biography instead of clearing it.
+        String updateWithoutBiography = """
+                {
+                  "firstName": "KasunTest",
+                  "lastName": "PereraAdminEdit",
+                  "registrationNumber": "SLMC-MGMT-%s",
+                  "qualification": "MBBS",
+                  "specialisationId": "%s",
+                  "consultationFee": 4300.00
+                }
+                """.formatted(suffix, spec.getId());
+
+        mockMvc.perform(put("/api/v1/doctors/" + unavailableDoc.getId())
+                        .with(tokenFor(manager.getId(), "MANAGER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateWithoutBiography))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastName").value("PereraAdminEdit"))
+                .andExpect(jsonPath("$.biography").value("Updated bio for QA verification"));
+
+        mockMvc.perform(get("/api/v1/doctors/manage").with(tokenFor(manager.getId(), "MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.doctorId == '" + unavailableDoc.getId() + "')].biography")
+                        .value(hasItem("Updated bio for QA verification")));
     }
 }

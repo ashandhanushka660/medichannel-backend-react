@@ -230,7 +230,9 @@ public class DoctorService {
                 normalizeRequiredText(request.lastName(), "Last name"),
                 registrationNumber,
                 normalizeOptionalText(request.qualification()),
-                normalizeOptionalText(request.biography()),
+                request.biography() == null
+                        ? doctor.getBiography()
+                        : normalizeOptionalText(request.biography()),
                 request.consultationFee()
         );
 
