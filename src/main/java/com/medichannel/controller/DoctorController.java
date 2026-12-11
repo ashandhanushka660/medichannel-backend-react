@@ -36,6 +36,14 @@ public class DoctorController {
         );
     }
 
+    // Admin/Manager full roster (including unavailable doctors) for profile editing.
+    @GetMapping("/manage")
+    public ResponseEntity<List<DoctorResponse>> getDoctorsForManagement() {
+        return ResponseEntity.ok(
+                doctorService.getAllDoctorsForManagement()
+        );
+    }
+
     // Public doctor details.
     @GetMapping("/{id}")
     public ResponseEntity<DoctorResponse> getDoctor(
