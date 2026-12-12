@@ -19,7 +19,26 @@ class FrontendOriginsTest {
                 "http://localhost:3000",
                 "https://medichannel-f.vercel.app",
                 "http://34.80.137.3:3000",
-                "https://app.medichannel.dpdns.org"
+                "https://app.medichannel.dpdns.org",
+                "https://medichannel-frontend-react.vercel.app",
+                "https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app",
+                "https://medichannel-frontend-nxt-rct-seven.vercel.app"
+        );
+    }
+
+    @Test
+    void trailingSlashesAreNormalisedSoBrowserOriginsMatch() {
+        List<String> origins = FrontendOrigins.resolve(
+                "https://medichannel-frontend-react.vercel.app/,"
+                        + "  https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app/  "
+        );
+
+        assertThat(origins).contains(
+                "https://medichannel-frontend-react.vercel.app",
+                "https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app"
+        ).doesNotContain(
+                "https://medichannel-frontend-react.vercel.app/",
+                "https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app/"
         );
     }
 
@@ -28,7 +47,10 @@ class FrontendOriginsTest {
         assertThat(FrontendOrigins.resolve(" ")).containsExactly(
                 "http://34.80.137.3:3000",
                 "https://medichannel-f.vercel.app",
-                "https://app.medichannel.dpdns.org"
+                "https://app.medichannel.dpdns.org",
+                "https://medichannel-frontend-react.vercel.app",
+                "https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app",
+                "https://medichannel-frontend-nxt-rct-seven.vercel.app"
         );
     }
 
