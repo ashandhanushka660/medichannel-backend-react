@@ -132,6 +132,36 @@ class ConsultationLifecyclePostgresIntegrationTests {
     private PatientDataProtectionService dataProtectionService;
 
     @Test
+    void doctorCanAcceptAnAppointmentThatWasAlreadyPaid() throws Exception {
+        TestFixture fixture = createFixture();
+        String appointmentId = bookAppointment(
+                fixture.sessionId(),
+                fixture.patientUserId()
+        );
+
+        // Reproduce the production edge state: payment was recorded while the
+        // doctor's acceptance decision is still pending.
+        jdbcTemplate.update(
+                """
+                UPDATE appointments
+                   SET payment_status = 'PAID',
+                       payment_method = 'CARD'
+                 WHERE id = ?
+                """,
+                UUID.fromString(appointmentId)
+        );
+        entityManager.clear();
+
+        mockMvc.perform(
+                patch(DOCTOR_URL + "/" + appointmentId + "/accept")
+                        .with(doctorJwt(fixture.doctorUserId()))
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acceptanceStatus").value("ACCEPTED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+    }
+
+    @Test
     void patientAndDoctorCompleteTheFullConsultationLifecycle()
             throws Exception {
 

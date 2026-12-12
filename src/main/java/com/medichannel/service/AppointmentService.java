@@ -786,6 +786,9 @@ public class AppointmentService {
             );
         }
 
+        // Payment and doctor acceptance are independent states. A patient may
+        // already have paid when the doctor reviews the booking, so accepting
+        // a PAID appointment must never be rejected here.
         appointment.acceptByDoctor(clock.instant());
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
 
