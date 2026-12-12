@@ -355,11 +355,6 @@ public class Appointment {
             );
         }
 
-        if (!"ACCEPTED".equals(acceptanceStatus)) {
-            throw new IllegalStateException(
-                    "The doctor must accept the appointment before payment."
-            );
-        }
 
         if (paymentStatus == PaymentStatus.PAID) {
             throw new IllegalStateException(

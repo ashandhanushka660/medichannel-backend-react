@@ -105,11 +105,6 @@ public class PaymentService {
             );
         }
 
-        if (!"ACCEPTED".equals(appointment.getAcceptanceStatus())) {
-            throw new ConflictException(
-                    "The doctor must accept the appointment before payment."
-            );
-        }
 
         if (appointment.getStatus() != AppointmentStatus.BOOKED) {
             throw new ConflictException(

@@ -172,49 +172,7 @@ class ConsultationLifecyclePostgresIntegrationTests {
                 fixture.patientUserId()
         );
 
-        mockMvc.perform(
-                post(APPOINTMENTS_URL + "/" + appointmentId + "/payments")
-                        .with(customerJwt(fixture.patientUserId()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"method": "CARD"}
-                                """)
-        ).andExpect(status().isConflict());
-
-        mockMvc.perform(
-                patch(DOCTOR_URL + "/" + appointmentId + "/accept")
-                        .with(doctorJwt(fixture.doctorUserId()))
-        )
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.acceptanceStatus").value("ACCEPTED"));
-
-        mockMvc.perform(
-                patch(APPOINTMENTS_URL + "/" + appointmentId + "/check-in")
-                        .with(customerJwt(fixture.patientUserId()))
-        ).andExpect(status().isNotFound());
-
-        mockMvc.perform(
-                patch(DOCTOR_URL + "/" + appointmentId + "/arrive")
-                        .with(doctorJwt(fixture.doctorUserId()))
-        ).andExpect(status().isConflict());
-        mockMvc.perform(
-                patch(DOCTOR_URL + "/" + appointmentId + "/no-show")
-                        .with(doctorJwt(fixture.doctorUserId()))
-        ).andExpect(status().isConflict());
-
-        mockMvc.perform(
-                patch("/api/v1/admin/appointments/"
-                        + appointmentId + "/arrive")
-                        .with(adminJwt(fixture.adminUserId()))
-        ).andExpect(status().isConflict());
-
-        mockMvc.perform(
-                patch(DOCTOR_URL + "/" + appointmentId + "/start")
-                        .with(doctorJwt(fixture.doctorUserId()))
-        )
-                .andExpect(status().isConflict());
-
-        // 3. The patient records a simulated card payment.
+        // The patient may pay before doctor acceptance.
         mockMvc.perform(
                 post(APPOINTMENTS_URL + "/" + appointmentId + "/payments")
                         .with(customerJwt(fixture.patientUserId()))
@@ -232,6 +190,19 @@ class ConsultationLifecyclePostgresIntegrationTests {
                 .andExpect(jsonPath("$.paymentReference")
                         .value(org.hamcrest.Matchers.startsWith("PAY-")))
                 .andExpect(jsonPath("$.paidAt").isNotEmpty());
+
+        mockMvc.perform(
+                patch(DOCTOR_URL + "/" + appointmentId + "/accept")
+                        .with(doctorJwt(fixture.doctorUserId()))
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acceptanceStatus").value("ACCEPTED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+
+        mockMvc.perform(
+                patch(APPOINTMENTS_URL + "/" + appointmentId + "/check-in")
+                        .with(customerJwt(fixture.patientUserId()))
+        ).andExpect(status().isNotFound());
 
         mockMvc.perform(
                 patch(DOCTOR_URL + "/" + appointmentId + "/arrive")
