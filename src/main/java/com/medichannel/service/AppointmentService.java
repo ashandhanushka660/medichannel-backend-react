@@ -475,8 +475,9 @@ public class AppointmentService {
         );
     }
 
-    // PATCH: Patients may cancel unpaid or paid appointments before the
-    // consultation-period cutoff.
+    // PATCH: Patients may cancel an appointment until three hours before the
+    // session starts (BR-07). Paid cancellations are retained for refund
+    // handling. Staff cancellations are not limited by this rule.
     @Transactional
     public AppointmentResponse cancelMyAppointment(
             UUID userId,
@@ -509,9 +510,7 @@ public class AppointmentService {
                 session.getSessionDate(),
                 session.getStartTime()
         );
-        int cutoffMinutes = ClinicSchedule.bookingCloseMinutes(
-                session.getConsultationType()
-        );
+        int cutoffMinutes = ClinicSchedule.PATIENT_CANCELLATION_CUTOFF_MINUTES;
         LocalDateTime cancellationDeadline = sessionStart.minusMinutes(
                 cutoffMinutes
         );
@@ -521,9 +520,9 @@ public class AppointmentService {
 
         if (now.isAfter(cancellationDeadline)) {
             throw new ConflictException(
-                    "Appointments can only be cancelled at least "
+                    "Appointments can only be cancelled at least 3 hours ("
                             + cutoffMinutes
-                            + " minutes before the session starts."
+                            + " minutes) before the session starts."
             );
         }
 
