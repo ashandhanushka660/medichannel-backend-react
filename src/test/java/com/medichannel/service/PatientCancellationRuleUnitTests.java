@@ -42,13 +42,13 @@ import com.medichannel.repository.RoleRepository;
 import com.medichannel.repository.UserRepository;
 import com.medichannel.security.PatientDataProtectionService;
 
-/** Patient cancellations close three hours before the session and retain history. */
+/** Patient cancellations close at the booking cutoff of the consultation type. */
 class PatientCancellationRuleUnitTests {
 
-    // 04:30 UTC == 10:00 Asia/Colombo. A 13:00 session allows cancellation
-    // until 10:00, three hours before the start.
+    // 06:30 UTC == 12:00 Asia/Colombo. A 13:00 physical session allows
+    // cancellation until 12:00, sixty minutes before the start.
     private static final Instant DEADLINE_INSTANT =
-            Instant.parse("2026-11-27T04:30:00Z");
+            Instant.parse("2026-11-27T06:30:00Z");
     private static final LocalDate SESSION_DATE =
             LocalDate.of(2026, 11, 27);
     private static final LocalTime SESSION_START = LocalTime.of(13, 0);
@@ -197,7 +197,7 @@ class PatientCancellationRuleUnitTests {
     void unpaidBookingCanBeCancelledBeforeThePatientDeadline() {
         Appointment appointment = bookedPendingAppointment(
                 AppointmentStatus.BOOKED, PaymentStatus.PENDING);
-        AppointmentService earlier = serviceAt(Instant.parse("2026-11-27T03:00:00Z"));
+        AppointmentService earlier = serviceAt(Instant.parse("2026-11-27T04:30:00Z"));
 
         assertThatCode(() -> earlier.cancelMyAppointment(
                 userId, appointment.getId(), REASON))
@@ -211,12 +211,12 @@ class PatientCancellationRuleUnitTests {
     void cancellationAfterThePatientDeadlineIsRejected() {
         Appointment appointment = bookedPendingAppointment(
                 AppointmentStatus.BOOKED, PaymentStatus.PENDING);
-        AppointmentService later = serviceAt(Instant.parse("2026-11-27T04:30:01Z"));
+        AppointmentService later = serviceAt(Instant.parse("2026-11-27T06:30:01Z"));
 
         assertThatThrownBy(() -> later.cancelMyAppointment(
                 userId, appointment.getId(), REASON))
                 .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("at least 3 hours");
+                .hasMessageContaining("until 60 minutes before");
 
         verify(appointment, never()).cancelForPatient(any(), any());
         verify(appointmentRepository, never()).saveAndFlush(any(Appointment.class));
@@ -266,14 +266,15 @@ class PatientCancellationRuleUnitTests {
                 AppointmentStatus.BOOKED, PaymentStatus.PENDING);
         when(appointment.getSession().getConsultationType())
                 .thenReturn(ConsultationType.ONLINE);
+        // 07:00:01 UTC == 12:30:01 Colombo, one second past the online cutoff.
         AppointmentService afterDeadline = serviceAt(
-                Instant.parse("2026-11-27T04:30:01Z")
+                Instant.parse("2026-11-27T07:00:01Z")
         );
 
         assertThatThrownBy(() -> afterDeadline.cancelMyAppointment(
                 userId, appointment.getId(), REASON))
                 .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("at least 3 hours");
+                .hasMessageContaining("until 30 minutes before");
     }
 
     @Test

@@ -31,9 +31,10 @@ public final class ClinicSchedule {
     public static final int PHYSICAL_BOOKING_CLOSE_MINUTES = 60;
     public static final int ONLINE_BOOKING_CLOSE_MINUTES = 30;
 
-    // BR-07: patients may cancel an appointment until three hours before the
-    // session starts. Staff cancellations are not limited by this rule.
-    public static final int PATIENT_CANCELLATION_CUTOFF_MINUTES = 180;
+    // BR-07: patients may cancel an appointment until the booking-close cutoff
+    // of the consultation type (60 minutes physical, 30 minutes online),
+    // whether it is paid or not. Staff cancellations are not limited by this
+    // rule.
 
     private ClinicSchedule() {
     }

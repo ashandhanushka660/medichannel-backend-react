@@ -475,9 +475,11 @@ public class AppointmentService {
         );
     }
 
-    // PATCH: Patients may cancel an appointment until three hours before the
-    // session starts (BR-07). Paid cancellations are retained for refund
-    // handling. Staff cancellations are not limited by this rule.
+    // PATCH: Patients may cancel an appointment until the booking-close cutoff
+    // of the consultation type (BR-07): 60 minutes before a physical session
+    // and 30 minutes before an online session, paid or not. Paid cancellations
+    // are retained for refund handling. Staff cancellations are not limited
+    // by this rule.
     @Transactional
     public AppointmentResponse cancelMyAppointment(
             UUID userId,
@@ -498,6 +500,13 @@ public class AppointmentService {
             );
         }
 
+        if (appointment.getStatus() == AppointmentStatus.IN_CONSULTATION) {
+            throw new ConflictException(
+                    "A consultation that is already in progress cannot be"
+                            + " cancelled."
+            );
+        }
+
         if (appointment.getStatus() == AppointmentStatus.COMPLETED
                 || appointment.getStatus() == AppointmentStatus.NO_SHOW) {
             throw new ConflictException(
@@ -510,7 +519,16 @@ public class AppointmentService {
                 session.getSessionDate(),
                 session.getStartTime()
         );
-        int cutoffMinutes = ClinicSchedule.PATIENT_CANCELLATION_CUTOFF_MINUTES;
+        /*
+         * BR-07: the patient cancellation window matches the booking-close
+         * cutoff of the consultation type - 60 minutes before a physical
+         * session and 30 minutes before an online session. Payment status
+         * never affects the right to cancel; paid cancellations are retained
+         * for a manual refund.
+         */
+        int cutoffMinutes = ClinicSchedule.bookingCloseMinutes(
+                session.getConsultationType()
+        );
         LocalDateTime cancellationDeadline = sessionStart.minusMinutes(
                 cutoffMinutes
         );
@@ -520,9 +538,9 @@ public class AppointmentService {
 
         if (now.isAfter(cancellationDeadline)) {
             throw new ConflictException(
-                    "Appointments can only be cancelled at least 3 hours ("
+                    "Appointments can be cancelled until "
                             + cutoffMinutes
-                            + " minutes) before the session starts."
+                            + " minutes before the session starts."
             );
         }
 
