@@ -21,6 +21,7 @@ import com.medichannel.dto.session.DoctorSessionResponse;
 import com.medichannel.dto.session.ManagerSessionResponse;
 import com.medichannel.dto.session.SessionCancellationRequest;
 import com.medichannel.dto.session.SessionDelayRequest;
+import com.medichannel.dto.session.SessionRescheduleRequest;
 import com.medichannel.enums.ConsultationPeriod;
 import com.medichannel.enums.ConsultationType;
 import com.medichannel.enums.SessionStatus;
@@ -224,6 +225,22 @@ public class DoctorSessionController {
                 doctorSessionService.updateDelay(
                         sessionId,
                         request.delayMinutes(),
+                        UUID.fromString(jwt.getSubject()),
+                        jwt.getClaimAsString("role")
+                )
+        );
+    }
+
+    @PatchMapping("/{sessionId}/reschedule")
+    public ResponseEntity<DoctorSessionResponse> rescheduleSession(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody SessionRescheduleRequest request
+    ) {
+        return ResponseEntity.ok(
+                doctorSessionService.rescheduleSession(
+                        sessionId,
+                        request.sessionDate(),
                         UUID.fromString(jwt.getSubject()),
                         jwt.getClaimAsString("role")
                 )

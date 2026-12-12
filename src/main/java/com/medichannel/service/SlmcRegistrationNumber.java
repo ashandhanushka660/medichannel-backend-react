@@ -5,14 +5,15 @@ import java.util.regex.Pattern;
 /**
  * Canonical form for Sri Lanka Medical Council (SLMC) registration numbers.
  *
- * The hospital roster and the seed data use SLMC-#####. Staff may type the
+ * The hospital roster and the seed data use SLMC-#####. Legacy records may use
+ * the eight-digit SLMC form as well. Staff may type the
  * number with a space, a lower-case prefix or no prefix at all, so the value
- * is normalised before it is validated and stored. Anything that does not
- * reduce to the canonical five-digit form is rejected rather than stored.
+ * is normalised before it is validated and stored.
  */
 public final class SlmcRegistrationNumber {
 
-    private static final Pattern FORMAT = Pattern.compile("^SLMC-\\d{5}$");
+    private static final Pattern FORMAT =
+            Pattern.compile("^SLMC-(?:\\d{5}|\\d{8})$");
 
     private SlmcRegistrationNumber() {
     }
@@ -27,14 +28,14 @@ public final class SlmcRegistrationNumber {
         String digits = value.replaceAll("[^0-9]", "");
         if (digits.isEmpty()) {
             throw new IllegalArgumentException(
-                    "SLMC registration numbers use the format SLMC-12345."
+                    "SLMC registration numbers use the format SLMC-12345 or SLMC-01112555."
             );
         }
 
         String normalized = "SLMC-" + digits;
         if (!FORMAT.matcher(normalized).matches()) {
             throw new IllegalArgumentException(
-                    "SLMC registration numbers use the format SLMC-12345."
+                    "SLMC registration numbers use the format SLMC-12345 or SLMC-01112555."
             );
         }
         return normalized;

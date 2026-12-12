@@ -396,7 +396,8 @@ public class SecurityConfig {
                                 "/api/v1/sessions/*/start",
                                 "/api/v1/sessions/*/complete",
                                 "/api/v1/sessions/*/cancel",
-                                "/api/v1/sessions/*/delay"
+                                "/api/v1/sessions/*/delay",
+                                "/api/v1/sessions/*/reschedule"
                         ).hasAnyRole("ADMIN", "MANAGER", "DOCTOR")
 
                         // Public hospital notices. Managers and admins may

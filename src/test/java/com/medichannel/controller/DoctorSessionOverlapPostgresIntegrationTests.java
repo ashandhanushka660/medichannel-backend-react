@@ -256,6 +256,45 @@ class DoctorSessionOverlapPostgresIntegrationTests {
     }
 
     @Test
+    void assignedDoctorCanRescheduleTheirOpenSessionToAFutureDate() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        User manager = createUser("MANAGER", "resmgr-" + suffix + "@test.local");
+        Doctor doctor = createDoctor("res-" + suffix);
+        LocalDate originalDate = LocalDate.now(ZoneId.of("Asia/Colombo")).plusDays(20);
+        LocalDate rescheduledDate = originalDate.plusDays(1);
+
+        MvcResult created = mockMvc.perform(post("/api/v1/sessions")
+                        .with(tokenFor(manager.getId(), "MANAGER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(sessionJson(
+                                doctor.getId(),
+                                null,
+                                originalDate,
+                                "07:00",
+                                "11:00",
+                                "ONLINE"
+                        )))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String sessionId = created.getResponse().getContentAsString()
+                .replaceAll(".*\"sessionId\":\"([^\"]+)\".*", "$1");
+
+        mockMvc.perform(patch("/api/v1/sessions/" + sessionId + "/reschedule")
+                        .with(tokenFor(doctor.getUser().getId(), "DOCTOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionDate\":\"" + rescheduledDate + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionDate").value(rescheduledDate.toString()));
+
+        mockMvc.perform(patch("/api/v1/sessions/" + sessionId + "/reschedule")
+                        .with(tokenFor(manager.getId(), "MANAGER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionDate\":\"" + originalDate + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionDate").value(originalDate.toString()));
+    }
+
+    @Test
     void arbitraryTimeBoundaryAndContainmentAndOneMinuteOverlapsEnforcedInPostgres() {
         String u = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         Doctor doc = createDoctor("bnd-" + u);

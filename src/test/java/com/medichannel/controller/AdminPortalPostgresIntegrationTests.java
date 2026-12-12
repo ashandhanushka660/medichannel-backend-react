@@ -208,6 +208,24 @@ class AdminPortalPostgresIntegrationTests {
                         .value(appointmentId))
                 .andExpect(jsonPath("$[0].paymentStatus").value("PAID"));
 
+        // Reception filters by date only, leaving the other oversight filters
+        // null. Keep this path covered because PostgreSQL requires explicit
+        // types for nullable parameters used in IS NULL predicates.
+        mockMvc.perform(
+                get(ADMIN_URL + "/appointments")
+                        .with(adminJwt(fixture.adminUserId()))
+                        .param(
+                                "date",
+                                LocalDate.now(ZoneId.of("Asia/Colombo"))
+                                        .plusDays(30)
+                                        .toString()
+                        )
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[*].appointmentId")
+                        .value(org.hamcrest.Matchers.hasItem(appointmentId)));
+
         mockMvc.perform(
                 get(ADMIN_URL + "/appointments/" + appointmentId)
                         .with(adminJwt(fixture.adminUserId()))

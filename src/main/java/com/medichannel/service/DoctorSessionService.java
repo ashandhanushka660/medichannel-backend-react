@@ -796,6 +796,100 @@ public class DoctorSessionService {
         return toResponse(session);
     }
 
+    @Transactional
+    public DoctorSessionResponse rescheduleSession(
+            UUID sessionId,
+            LocalDate sessionDate,
+            UUID actorUserId,
+            String actorRole
+    ) {
+        DoctorSession session = requireActorCanManage(
+                sessionId,
+                actorUserId,
+                actorRole
+        );
+        ensureDoctorMayChangeSession(session, actorRole);
+
+        if (session.getStatus() == SessionStatus.CANCELLED
+                || session.getStatus() == SessionStatus.COMPLETED
+                || session.getStatus() == SessionStatus.IN_PROGRESS) {
+            throw new ConflictException(
+                    "Only scheduled or open sessions can be rescheduled."
+            );
+        }
+
+        if (sessionDate == null || sessionDate.isBefore(LocalDate.now(clock))) {
+            throw new ConflictException(
+                    "The rescheduled date must be today or a future date."
+            );
+        }
+
+        if (sessionDate.equals(session.getSessionDate())) {
+            return toResponse(session);
+        }
+
+        validateDailyCapacity(
+                session.getDoctor().getId(),
+                sessionDate,
+                session.getMaxAppointments(),
+                sessionId
+        );
+        validateNoOverlap(
+                session.getDoctor().getId(),
+                session.getRoom(),
+                sessionDate,
+                session.getStartTime(),
+                session.getEndTime(),
+                sessionId
+        );
+
+        session.updateSchedule(
+                session.getDoctor(),
+                session.getRoom(),
+                sessionDate,
+                session.getStartTime(),
+                session.getEndTime(),
+                session.getConsultationType(),
+                session.getMaxAppointments()
+        );
+
+        try {
+            DoctorSessionResponse response = toResponse(
+                    doctorSessionRepository.saveAndFlush(session)
+            );
+            publishQueue(session);
+            for (Appointment appointment : appointmentRepository
+                    .findBySession_IdOrderByAppointmentNumberAsc(sessionId)) {
+                if (ACTIVE_APPOINTMENT_STATUSES.contains(appointment.getStatus())) {
+                    notificationService.create(
+                            appointment.getPatient().getUser().getId(),
+                            NotificationType.APPOINTMENT_REMINDER,
+                            "Consultation rescheduled",
+                            "Your consultation has been rescheduled to "
+                                    + sessionDate + " ("
+                                    + session.getStartTime() + " - "
+                                    + session.getEndTime() + ").",
+                            appointment.getId()
+                    );
+                }
+            }
+            auditLogService.logCurrent(
+                    actorRole.toUpperCase(Locale.ROOT),
+                    "Session rescheduled",
+                    "Session rescheduled (sessionId=" + sessionId
+                            + ", date=" + sessionDate + ")",
+                    null,
+                    null
+            );
+            return response;
+        } catch (DataIntegrityViolationException exception) {
+            if (hasSqlState(exception, "23P01")) {
+                throw overlapConflictException(exception);
+            }
+            throw exception;
+        }
+    }
+
     private void ensureDoctorMayChangeSession(
             DoctorSession session,
             String actorRole

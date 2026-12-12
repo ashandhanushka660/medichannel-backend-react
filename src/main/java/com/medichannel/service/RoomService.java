@@ -149,13 +149,7 @@ public class RoomService {
     }
 
     private String normalizeRoomNumber(String roomNumber) {
-        if (roomNumber == null || roomNumber.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Room number is required."
-            );
-        }
-
-        return roomNumber.trim().toUpperCase();
+        return RoomNumber.normalize(roomNumber);
     }
 
     private String normalizeName(String name) {

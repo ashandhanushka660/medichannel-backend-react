@@ -395,10 +395,10 @@ public interface AppointmentRepository
             JOIN FETCH a.patient p
             JOIN FETCH p.user pu
             LEFT JOIN FETCH s.room r
-            WHERE (:sessionId IS NULL OR s.id = :sessionId)
-              AND (:doctorId IS NULL OR d.id = :doctorId)
-              AND (:status IS NULL OR a.status = :status)
-              AND (:sessionDate IS NULL OR s.sessionDate = :sessionDate)
+             WHERE (CAST(:sessionId AS string) IS NULL OR s.id = :sessionId)
+               AND (CAST(:doctorId AS string) IS NULL OR d.id = :doctorId)
+               AND (CAST(:status AS string) IS NULL OR a.status = :status)
+               AND (CAST(:sessionDate AS date) IS NULL OR s.sessionDate = :sessionDate)
             ORDER BY a.createdAt DESC
             """)
     List<Appointment> findForOversight(
