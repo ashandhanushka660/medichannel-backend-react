@@ -278,7 +278,7 @@ class PatientCancellationRuleUnitTests {
     }
 
     @Test
-    void doctorCancellationAndQueueDelayCloseAtThePhysicalCutoff() {
+    void doctorCancellationIsAllowedAfterThePhysicalCutoffWhileDelayStillCloses() {
         Appointment appointment = bookedPendingAppointment(
                 AppointmentStatus.BOOKED,
                 PaymentStatus.PENDING
@@ -292,14 +292,17 @@ class PatientCancellationRuleUnitTests {
                 Instant.parse("2026-11-27T06:30:01Z")
         );
 
-        assertThatThrownBy(() -> afterDeadline.cancelAppointmentByDoctor(
+        // BR-07: staff cancellations are not limited by the cutoff window.
+        assertThatCode(() -> afterDeadline.cancelAppointmentByDoctor(
                 userId,
                 appointment.getId(),
                 REASON
         ))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("60 minutes before");
+                .doesNotThrowAnyException();
+        verify(appointment).cancelByStaff(any(Instant.class), eq(ENCRYPTED_REASON));
+        verify(appointmentRepository).saveAndFlush(appointment);
 
+        // Only the queue delay action still closes before the session.
         assertThatThrownBy(() -> afterDeadline.delayAppointmentQueue(
                 userId,
                 "DOCTOR",
@@ -308,13 +311,10 @@ class PatientCancellationRuleUnitTests {
         ))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("60 minutes before");
-
-        verify(appointment, never()).cancelByStaff(any(), any());
-        verify(appointmentRepository, never()).saveAndFlush(any(Appointment.class));
     }
 
     @Test
-    void doctorCancellationUsesTheThirtyMinuteOnlineCutoff() {
+    void doctorCancellationIsAllowedAfterTheOnlineCutoffToo() {
         Appointment appointment = bookedPendingAppointment(
                 AppointmentStatus.BOOKED,
                 PaymentStatus.PENDING
@@ -330,15 +330,14 @@ class PatientCancellationRuleUnitTests {
                 Instant.parse("2026-11-27T07:00:01Z")
         );
 
-        assertThatThrownBy(() -> afterDeadline.cancelAppointmentByDoctor(
+        assertThatCode(() -> afterDeadline.cancelAppointmentByDoctor(
                 userId,
                 appointment.getId(),
                 REASON
         ))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("30 minutes before");
+                .doesNotThrowAnyException();
 
-        verify(appointment, never()).cancelByStaff(any(), any());
+        verify(appointment).cancelByStaff(any(Instant.class), eq(ENCRYPTED_REASON));
     }
 
     @Test

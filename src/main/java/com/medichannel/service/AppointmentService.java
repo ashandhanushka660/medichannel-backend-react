@@ -919,8 +919,12 @@ public class AppointmentService {
                     "This appointment can no longer be cancelled."
             );
         }
-        ensureBeforeDoctorActionCutoff(appointment.getSession());
-
+        /*
+         * Staff cancellations are deliberately not time-limited (BR-07): a
+         * doctor may cancel an accepted appointment that has not been called
+         * in yet, even while the session is running. Only the queue delay
+         * action still closes before the session starts.
+         */
         String trimmedReason = reason == null ? "" : reason.trim();
         if (trimmedReason.isBlank()) {
             throw new IllegalArgumentException(
@@ -985,7 +989,7 @@ public class AppointmentService {
                         ));
 
         if (doctor) {
-            ensureBeforeDoctorActionCutoff(target.getSession());
+            ensureBeforeDoctorDelayCutoff(target.getSession());
         }
 
         if (target.getAppointmentNumber() == null
@@ -1684,11 +1688,18 @@ public class AppointmentService {
         }
     }
 
-    private void ensureBeforeDoctorActionCutoff(DoctorSession session) {
+    /**
+     * Cutoff for the doctor queue-delay action only. Cancelling an
+     * appointment is not time-limited for staff (BR-07), but delaying the
+     * remaining queue closes at the booking cutoff so estimated times stay
+     * meaningful once the session has begun.
+     */
+    private void ensureBeforeDoctorDelayCutoff(DoctorSession session) {
         if (session.getStatus() != SessionStatus.SCHEDULED
                 && session.getStatus() != SessionStatus.OPEN) {
             throw new ConflictException(
-                    "Doctors may only cancel or delay appointments while the session is scheduled."
+                    "Doctors may only delay the queue while the session is"
+                            + " scheduled."
             );
         }
         LocalDateTime deadline = LocalDateTime.of(
@@ -1707,7 +1718,7 @@ public class AppointmentService {
         );
         if (now.isAfter(deadline)) {
             throw new ConflictException(
-                    "Doctor cancellation and delay actions close "
+                    "Doctor delay actions close "
                             + cutoffMinutes
                             + " minutes before the session starts."
             );
