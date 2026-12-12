@@ -261,8 +261,8 @@ public interface AppointmentRepository
                     WHERE s.doctor.user.id = :userId
                       AND a.doctorHiddenAt IS NULL
                       AND a.status IN :statuses
-                      AND (:status IS NULL OR a.status = :status)
-                      AND (:sessionDate IS NULL OR s.sessionDate = :sessionDate)
+                      AND (CAST(:status AS string) IS NULL OR a.status = :status)
+                      AND (CAST(:sessionDate AS date) IS NULL OR s.sessionDate = :sessionDate)
                     ORDER BY s.sessionDate DESC, s.startTime DESC, a.id DESC
                     """,
             countQuery = """
@@ -272,8 +272,8 @@ public interface AppointmentRepository
                     WHERE s.doctor.user.id = :userId
                       AND a.doctorHiddenAt IS NULL
                       AND a.status IN :statuses
-                      AND (:status IS NULL OR a.status = :status)
-                      AND (:sessionDate IS NULL OR s.sessionDate = :sessionDate)
+                      AND (CAST(:status AS string) IS NULL OR a.status = :status)
+                      AND (CAST(:sessionDate AS date) IS NULL OR s.sessionDate = :sessionDate)
                     """
     )
     Page<Appointment> findHistoryByDoctorUserId(
