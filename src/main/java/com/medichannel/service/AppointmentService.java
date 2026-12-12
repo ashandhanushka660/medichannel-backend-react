@@ -786,11 +786,6 @@ public class AppointmentService {
                     "This appointment has already been accepted or declined."
             );
         }
-        if (appointment.getPaymentStatus() != PaymentStatus.PENDING) {
-            throw new ConflictException(
-                    "An appointment that is already paid cannot be accepted."
-            );
-        }
 
         appointment.acceptByDoctor(clock.instant());
         Appointment saved = appointmentRepository.saveAndFlush(appointment);
@@ -802,7 +797,10 @@ public class AppointmentService {
                 appointment.getPatient().getUser().getId(),
                 NotificationType.APPOINTMENT_BOOKED,
                 "Appointment Accepted",
-                "Your appointment has been accepted by the doctor for " + when + ". Payment is now available.",
+                "Your appointment has been accepted by the doctor for " + when
+                        + (appointment.getPaymentStatus() == PaymentStatus.PAID
+                        ? "."
+                        : ". Payment is now available."),
                 appointment.getId()
         );
 

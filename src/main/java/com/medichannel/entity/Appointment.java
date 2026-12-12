@@ -281,11 +281,6 @@ public class Appointment {
                     "This appointment has already been accepted or declined."
             );
         }
-        if (paymentStatus != PaymentStatus.PENDING) {
-            throw new IllegalStateException(
-                    "An appointment that is already paid cannot be accepted."
-            );
-        }
         if (time == null) {
             throw new IllegalArgumentException(
                     "Acceptance time is required."

@@ -267,6 +267,23 @@ class WorkflowNotificationUnitTests {
     }
 
     @Test
+    void doctorCanAcceptAnAlreadyPaidAppointment() {
+        when(appointment.getPaymentStatus()).thenReturn(PaymentStatus.PAID);
+        when(appointmentRepository.saveAndFlush(appointment)).thenReturn(appointment);
+
+        appointmentService.acceptAppointmentByDoctor(doctorUserId, appointmentId);
+
+        verify(appointment).acceptByDoctor(FIXED_NOW);
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).saveAndFlush(captor.capture());
+        Notification saved = captor.getValue();
+        assertEquals("Appointment Accepted", saved.getTitle());
+        assertTrue(saved.getMessage().contains("Your appointment has been accepted by the doctor"));
+        assertFalse(saved.getMessage().contains("Payment is now available"));
+    }
+
+    @Test
     void doctorDeclineNotifiesPatientWithoutPrivateStaffNotes() {
         String privateNotes = "Doctor overbooked; internal scheduling note";
         when(appointmentRepository.saveAndFlush(appointment)).thenReturn(appointment);
